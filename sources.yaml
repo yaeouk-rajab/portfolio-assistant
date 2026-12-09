@@ -10,6 +10,7 @@ pages:
   - { path: /projects/notifyhub,    kind: project }
   - { path: /projects/privacy-forge, kind: project }
   - { path: /projects/pulsewatch,   kind: project }
+  - { path: /projects/portfolio-assistant, kind: project }
   - { path: /templates,             kind: templates }
   - { path: /blog,                  kind: blog }
 github:            # READMEs; fetched from raw.githubusercontent.com
