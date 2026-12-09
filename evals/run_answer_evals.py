@@ -30,6 +30,7 @@ def main():
     p.add_argument("--no-judge", action="store_true", help="deterministic checks only (fewer LLM calls)")
     p.add_argument("--sleep", type=float, default=0.0, help="pause between cases (seconds)")
     p.add_argument("--json", default="evals/last_run.json")
+    p.add_argument("--min-pass-rate", type=float, default=1.0, help="exit non-zero below this share of passing cases (sampling is not deterministic)")
     args = p.parse_args()
 
     key_env = OPENAI_COMPAT.get(settings.llm_provider, (0, "ANTHROPIC_API_KEY"))[1]
@@ -76,7 +77,7 @@ def main():
     print("\n" + "\n".join(f"{k:14s} {v[0]}/{v[1]}" for k, v in sorted(by_cat.items())))
     print(f"{'TOTAL':14s} {total_ok}/{total}")
     Path(args.json).write_text(json.dumps({"provider": settings.llm_provider, "model": settings.model, "results": results}, indent=1, ensure_ascii=False))
-    sys.exit(0 if total_ok == total else 1)
+    sys.exit(0 if total_ok / total >= args.min_pass_rate - 1e-9 else 1)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ jobs:
       - name: Validate the judge against human labels
         run: python evals/run_judge_validation.py
       - name: Answer evals
-        run: python evals/run_answer_evals.py --sleep 2
+        run: python evals/run_answer_evals.py --sleep 2 --min-pass-rate 0.9
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: answer-eval-results, path: evals/last_run.json }
