@@ -59,6 +59,13 @@ request must be blocked by CORS (only `RAG_ALLOWED_ORIGINS` may call it).
 | Change limits | env vars in `.env.example` (`RAG_RATE_PER_MIN`, `RAG_DAILY_CAP`, ...), then redeploy. |
 | Add a private PDF | Remove the `data/docs/*` line from `.dockerignore`, put the file in `data/docs/`, deploy from your machine. Don't commit it. |
 
+## Client IP and rate limits (important)
+The per-visitor limits are keyed on the client's IP. Behind a proxy that must come from a header the **platform**
+sets, never from one the visitor can fill in. `X-Forwarded-For` is not safe on its own: Render only *appends* to it, so a
+visitor can send fake values and dodge the limit (this was found and fixed in testing). Set `RAG_TRUST_PROXY=1` **and**
+`RAG_CLIENT_IP_HEADER` (`CF-Connecting-IP` on Render, `Fly-Client-IP` on Fly; both are in the config files). Test it:
+send 8 requests with one fake `X-Forwarded-For`, then one more with a different fake value. Both must be rate-limited (429).
+
 ## Known limits
 - Counters reset on restart (see above). Redis would fix that if you ever need more than one instance.
 - Questions go to the AI provider (Gemini). On a free tier the provider may use prompts to improve its products.

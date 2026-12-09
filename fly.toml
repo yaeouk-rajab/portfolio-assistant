@@ -7,7 +7,8 @@ primary_region = "fra"
 [env]
   RAG_LLM_PROVIDER = "gemini"
   RAG_ALLOWED_ORIGINS = "https://ahmed-rajab-developer.com"
-  RAG_TRUST_PROXY = "1"          # behind Fly's proxy: use X-Forwarded-For as the client IP
+  RAG_TRUST_PROXY = "1"
+  RAG_CLIENT_IP_HEADER = "Fly-Client-IP"   # set by Fly's proxy; X-Forwarded-For can be pre-filled by clients
   # GEMINI_API_KEY is a secret: `fly secrets set GEMINI_API_KEY=...` (never put it here)
 
 [http_service]

@@ -18,7 +18,11 @@ class Settings:
     rate_per_minute: int = int(os.getenv("RAG_RATE_PER_MIN", "6"))  # per IP
     rate_per_hour: int = int(os.getenv("RAG_RATE_PER_HOUR", "30"))  # per IP
     daily_cap: int = int(os.getenv("RAG_DAILY_CAP", "300"))  # all visitors, UTC day
-    trust_proxy: bool = os.getenv("RAG_TRUST_PROXY", "0") == "1"  # read X-Forwarded-For
+    trust_proxy: bool = os.getenv("RAG_TRUST_PROXY", "0") == "1"  # behind a proxy you control
+    # Header your platform sets (and overwrites) with the real client IP, e.g. CF-Connecting-IP on
+    # Render, Fly-Client-IP on Fly. Preferred over X-Forwarded-For, which clients can pre-fill.
+    client_ip_header: str = os.getenv("RAG_CLIENT_IP_HEADER", "")
+    proxy_hops: int = int(os.getenv("RAG_PROXY_HOPS", "1"))  # fallback: Nth entry from the RIGHT of X-Forwarded-For
     allowed_origins: tuple = tuple(
         o for o in os.getenv("RAG_ALLOWED_ORIGINS", "https://ahmed-rajab-developer.com,http://localhost:4321").split(",") if o
     )

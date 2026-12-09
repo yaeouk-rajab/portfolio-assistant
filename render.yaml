@@ -14,3 +14,5 @@ services:
         value: https://ahmed-rajab-developer.com
       - key: RAG_TRUST_PROXY
         value: "1"
+      - key: RAG_CLIENT_IP_HEADER   # Cloudflare (in front of Render) sets this and overwrites any client-supplied value
+        value: CF-Connecting-IP

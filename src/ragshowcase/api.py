@@ -56,9 +56,14 @@ class Ask(BaseModel):
 
 
 def client_ip(request: Request) -> str:
-    # Only trust X-Forwarded-For behind a proxy you control, or clients can spoof it.
-    if settings.trust_proxy and (fwd := request.headers.get("x-forwarded-for")):
-        return fwd.split(",")[0].strip()
+    """Rate-limit key. Never trusts the leftmost X-Forwarded-For entry: clients can set it
+    themselves, and proxies such as Render's only *append* to it."""
+    if settings.trust_proxy:
+        if settings.client_ip_header and (v := request.headers.get(settings.client_ip_header, "").strip()):
+            return v
+        hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+        if hops:  # the entry appended by the proxy nearest to us is the one we can trust
+            return hops[-min(max(settings.proxy_hops, 1), len(hops))]
     return request.client.host if request.client else "unknown"
 
 

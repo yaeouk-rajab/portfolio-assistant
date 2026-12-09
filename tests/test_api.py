@@ -89,14 +89,41 @@ def test_sliding_window_expires_and_tracks_ips_separately():
     assert w.check("a") == 0
 
 
-def test_forwarded_header_only_trusted_behind_proxy(monkeypatch):
-    from dataclasses import replace
+def _req(headers):
     from types import SimpleNamespace
 
-    req = SimpleNamespace(headers={"x-forwarded-for": "9.9.9.9, 1.1.1.1"}, client=SimpleNamespace(host="5.5.5.5"))
-    assert api.client_ip(req) == "5.5.5.5"
-    monkeypatch.setattr(api, "settings", replace(api.settings, trust_proxy=True))
-    assert api.client_ip(req) == "9.9.9.9"
+    return SimpleNamespace(headers=headers, client=SimpleNamespace(host="5.5.5.5"))
+
+
+def _cfg(monkeypatch, **kw):
+    from dataclasses import replace
+
+    monkeypatch.setattr(api, "settings", replace(api.settings, **kw))
+
+
+def test_proxy_headers_ignored_unless_trusted(monkeypatch):
+    _cfg(monkeypatch, trust_proxy=False, client_ip_header="CF-Connecting-IP")
+    assert api.client_ip(_req({"cf-connecting-ip": "9.9.9.9", "x-forwarded-for": "8.8.8.8"})) == "5.5.5.5"
+
+
+def test_platform_header_wins_and_spoofed_forwarded_for_is_ignored(monkeypatch):
+    _cfg(monkeypatch, trust_proxy=True, client_ip_header="CF-Connecting-IP")
+    spoof = {"cf-connecting-ip": "203.0.113.9", "x-forwarded-for": "1.2.3.4, 203.0.113.9"}
+    assert api.client_ip(_req(spoof)) == "203.0.113.9"
+    assert api.client_ip(_req({**spoof, "x-forwarded-for": "6.6.6.6, 203.0.113.9"})) == "203.0.113.9"  # rotating the fake changes nothing
+
+
+def test_forwarded_for_fallback_uses_the_rightmost_hop_not_the_leftmost(monkeypatch):
+    _cfg(monkeypatch, trust_proxy=True, client_ip_header="", proxy_hops=1)
+    assert api.client_ip(_req({"x-forwarded-for": "1.2.3.4, 7.7.7.7"})) == "7.7.7.7"  # leftmost is attacker-controlled
+    _cfg(monkeypatch, trust_proxy=True, client_ip_header="", proxy_hops=2)
+    assert api.client_ip(_req({"x-forwarded-for": "1.2.3.4, 7.7.7.7, 10.0.0.1"})) == "7.7.7.7"
+    assert api.client_ip(_req({"x-forwarded-for": "7.7.7.7"})) == "7.7.7.7"  # fewer hops than expected: still the last, not index error
+
+
+def test_no_headers_falls_back_to_peer_address(monkeypatch):
+    _cfg(monkeypatch, trust_proxy=True, client_ip_header="CF-Connecting-IP")
+    assert api.client_ip(_req({})) == "5.5.5.5"
 
 
 def test_retry_after_is_exposed_to_browsers_on_cors_429(monkeypatch):
