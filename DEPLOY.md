@@ -25,6 +25,10 @@ fly deploy
 
 ## Option B: Render
 New > Blueprint > pick this repo (it reads `render.yaml`). Paste `GEMINI_API_KEY` when asked.
+Free plan facts (from Render's docs; check them yourself): 512 MB RAM and a small CPU share, the service spins down
+after about 15 minutes without traffic and takes about a minute to wake on the next request, and 750 free
+instance-hours a month per workspace. This app peaks around 280 MB, so it fits. The first question after an idle
+spell can be slow or fail once; asking again works.
 
 ## Check it works
 ```bash

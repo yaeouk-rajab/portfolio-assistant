@@ -3,9 +3,8 @@ services:
   - type: web
     name: portfolio-assistant
     runtime: docker
-    plan: free            # free web services sleep when idle: cold starts, and the in-memory limits reset
+    plan: free            # one instance. Free services sleep after ~15 idle minutes (about a minute to wake), which also resets the in-memory limits
     healthCheckPath: /health
-    numInstances: 1       # the limits live in memory; more than one instance multiplies them
     envVars:
       - key: GEMINI_API_KEY
         sync: false       # you paste the value in the dashboard; it is never stored in this file
