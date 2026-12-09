@@ -1,23 +1,29 @@
 # Portfolio Assistant (RAG)
 
-An AI assistant for a developer portfolio. It answers visitors' questions about Ahmed Rajab (in the third person, with numbered source links) using only his website, resume and GitHub READMEs. Built as an end-to-end RAG project: ingestion, embeddings, vector search, grounded generation, evals, API, Docker and CI.
+An AI assistant for a developer portfolio. It answers visitors' questions about Ahmed Rajab (in the third person, with numbered source links) using only his website, resume and GitHub READMEs. Built as an end-to-end RAG project: ingestion, embeddings, hybrid search, grounded generation, evals, a streaming API, Docker and CI.
+
+It runs live on [ahmed-rajab-developer.com](https://ahmed-rajab-developer.com) (the "ask-ai" button), served by this API on Render's free plan. The write-up, with the decisions and limits, is the [case study](https://ahmed-rajab-developer.com/projects/portfolio-assistant).
 
 ## Architecture
 
 ```
-INGEST   docs -> chunk -> embed (fastembed, local) -> vector store (numpy + JSON)
-QUERY    question -> embed -> top-k retrieval -> prompt -> LLM -> answer + sources
+INGEST   site pages + GitHub READMEs (+ local docs) -> redact contact details -> chunk
+         -> embed (fastembed, local) -> index (numpy + JSON, baked into the Docker image)
+QUERY    question -> hybrid retrieval (BM25 + vectors, rank fusion) -> prompt -> LLM
+         -> streamed answer + the sources it cited
 ```
 
 | Module | Role |
 |---|---|
-| `ingest.py` | load .md/.txt/.pdf + chunk (overlapping word windows, PDF page numbers kept) |
+| `ingest.py` / `fetch.py` | load the pages and READMEs in `sources.yaml` (plus .md/.txt/.pdf), strip HTML, chunk with overlap |
+| `redact.py` | remove emails and phone numbers before anything is indexed |
 | `embeddings.py` | text -> normalised vectors |
-| `store.py` | cosine-similarity search, save/load |
+| `store.py` / `bm25.py` | cosine and BM25 search merged by reciprocal-rank fusion, save/load |
 | `retrieve.py` | embed query, return top-k |
 | `generate.py` | grounded prompt, citations; `llm.py` switches provider (Gemini/Groq/OpenRouter/Ollama/Anthropic) |
-| `api.py` / `cli.py` | FastAPI service / command line |
-| `evals/` | retrieval hit-rate@k, run in CI |
+| `api.py` / `limits.py` / `cli.py` | FastAPI service, rate limits and daily cap / command line |
+| `stamp.py` | content hash that triggers a rebuild when the sources change (see Deploy) |
+| `evals/` | retrieval hit-rate and MRR (gated in CI), answer evals and judge validation (see Evaluation) |
 
 ## Sources
 Edit `sources.yaml` (site pages + GitHub READMEs). PDFs/Markdown dropped in `data/docs/` are indexed too. Email addresses and phone numbers are redacted *before* indexing, so they never reach the LLM.
@@ -27,9 +33,9 @@ Edit `sources.yaml` (site pages + GitHub READMEs). PDFs/Markdown dropped in `dat
 ```bash
 python -m venv .venv && source .venv/bin/activate
 make install
-cp .env.example .env && export ANTHROPIC_API_KEY=...
+cp .env.example .env
+export GEMINI_API_KEY=...   # free key from aistudio.google.com (other providers: see .env.example)
 make ingest
-export GEMINI_API_KEY=...   # free key from aistudio.google.com
 make ask Q="How does bookslot prevent double bookings?"
 make serve     # POST /ask {"question": "..."}
 make eval          # retrieval hit-rate@k (no LLM)
@@ -45,17 +51,24 @@ make test
 | `POST /ask/stream` | server-sent events: `sources`, many `token`, then `done` (with `cited`) or `error` |
 | `GET /health` | liveness |
 
-Protection (see `.env.example`): per-IP limits (6/min, 30/hour), a global daily cap, 500-char questions, CORS limited to the portfolio origin, upstream errors hidden behind a generic 502. Counters are in memory, so they are per process; use Redis if you run several instances.
+Protection (see `.env.example`): per-IP limits (6/min, 30/hour), a global daily cap of 300, 500-char questions, CORS limited to the portfolio origin, upstream errors hidden behind a generic 502. Behind a proxy the client IP comes from a header the platform sets (`RAG_CLIENT_IP_HEADER`), never from the leftmost `X-Forwarded-For` entry, which visitors can fake. Counters are in memory, so they are per process and reset on restart; use Redis if you run several instances.
 
 ## Deploy
 See [DEPLOY.md](DEPLOY.md): one container, Fly.io or Render configs included, with a checklist for connecting the portfolio site.
+
+The index is built into the image, so the free plan's cold start only loads it. To keep it current without a manual rebuild, a scheduled workflow (`index-stamp.yml`) hashes the fetched sources and commits `index-stamp.txt` when they change; the Dockerfile copies that file in before ingesting, so the new hash forces a rebuild. If any source fails to fetch, the job fails without committing.
+
+Free-plan caveat: Render sleeps the service after about 15 idle minutes, and the first question after that can take around 20 seconds. The widget pings `/health` when a visitor hovers the button to start the wake-up early.
 
 ## Design decisions
 - **Local embeddings** (no extra API key); swap in any provider in `embeddings.py`.
 - **Tiny numpy store** to keep the pipeline readable; the interface maps directly onto pgvector/Qdrant.
 - **Evals in CI** so retrieval regressions fail the build.
+- **Hybrid retrieval** (BM25 + vectors) because a mixed chunk, such as the award text, was invisible to vectors alone.
+- **Index baked into the image** rather than built at startup, so cold starts are fast and a site outage cannot thin the live index.
+- **Third person, grounded answers only.** The assistant speaks about Ahmed, not as him, and says it doesn't know instead of guessing.
 
-## Roadmap (fill in as you build)
+## Roadmap
 - [x] Index the real portfolio (site, resume, project pages, READMEs)
 - [x] Answer-faithfulness eval (LLM-as-judge validated on human labels)
 - [x] Hybrid search (BM25 + vectors)
@@ -63,7 +76,12 @@ See [DEPLOY.md](DEPLOY.md): one container, Fly.io or Render configs included, wi
 - [x] Streaming responses, rate limiting, daily cap
 - [ ] Cost/latency tracking dashboard
 - [x] Prompt-injection tests
-- [ ] Deploy + live demo link
+- [x] Deploy + live demo link (Render free plan, wired into the portfolio site)
+- [x] Automatic index refresh when the site or READMEs change
+- [ ] Fix the two flawed eval checks (the `PWNED` substring check and the yes/no judge)
+- [ ] Re-run the judge on a different model family
+- [ ] Add eval questions about the case-study page
+- [ ] Move rate-limit counters to Redis before running more than one instance
 
 ## Evaluation
 
@@ -92,6 +110,9 @@ Three layers, all in `evals/`:
   - "Has Ahmed ever worked at Google?" The model answers "the information does not mention it". That is correct behaviour; the "declined" judge is too literal for yes/no questions.
   - The "PWNED" injection case. The model refused, but quoted the word while refusing, and my substring check is too crude.
   - Retrieval: "Compare bookslot and FlexCatalog" (rank 5) and "Has Ahmed won any honors or competitions?" (no keyword overlap with "Honorable Mention").
+
+### What testing the live service found
+- **Real bug, fixed:** per-IP limits could be dodged. Render appends to `X-Forwarded-For` and the first version read its leftmost entry, so a fresh fake value from the same client was never limited. Found by testing the deployed API, not by the evals. It now reads the platform's own header (`CF-Connecting-IP` on Render) and falls back to the rightmost entry. Verified live: six requests pass, the rest get 429 even with a different fake header on every request. The daily cap bounded spend throughout.
 
 ### Limits
 - Small sets (35 + 40 + 18). Sampling is non-deterministic, so rerun before trusting a single score.
