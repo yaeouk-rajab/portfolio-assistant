@@ -1,0 +1,26 @@
+# What the assistant is allowed to know. Edit, then run `rag ingest`.
+site: https://ahmed-rajab-developer.com
+pages:
+  - { path: /,                      kind: portfolio }
+  - { path: /resume,                kind: resume }
+  - { path: /projects,              kind: portfolio }
+  - { path: /projects/bookslot,     kind: project }
+  - { path: /projects/flexcatalog,  kind: project }
+  - { path: /projects/lexicon,      kind: project }
+  - { path: /projects/notifyhub,    kind: project }
+  - { path: /projects/privacy-forge, kind: project }
+  - { path: /projects/pulsewatch,   kind: project }
+  - { path: /templates,             kind: templates }
+  - { path: /blog,                  kind: blog }
+github:            # READMEs; fetched from raw.githubusercontent.com
+  owner: yaeouk-rajab
+  repos:
+    - bookslot
+    - flexcatalog
+    - lexicon
+    - notifyhub
+    - privacy-forge
+    - pulsewatch
+    - fastapi-nextjs-template
+    - flutter-template
+    - laravel-api-nuxt-template

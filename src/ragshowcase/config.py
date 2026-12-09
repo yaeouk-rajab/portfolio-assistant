@@ -1,0 +1,29 @@
+import os
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Settings:
+    llm_provider: str = os.getenv("RAG_LLM_PROVIDER", "gemini")  # gemini|groq|openrouter|ollama|anthropic
+    model: str = os.getenv("RAG_MODEL", "")  # empty -> provider default (see llm.py)
+    embed_model: str = os.getenv("RAG_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
+    embed_backend: str = os.getenv("RAG_EMBED_BACKEND", "fastembed")  # or "hash" (offline, lexical)
+    hybrid: bool = os.getenv("RAG_HYBRID", "1") == "1"  # fuse BM25 keywords with vector search
+    top_k: int = int(os.getenv("RAG_TOP_K", "4"))
+    index_dir: str = os.getenv("RAG_INDEX_DIR", "index")
+    sources_file: str = os.getenv("RAG_SOURCES", "sources.yaml")
+    cache_dir: str = os.getenv("RAG_CACHE_DIR", ".cache")
+    # --- public-endpoint protection ---
+    max_question_chars: int = int(os.getenv("RAG_MAX_QUESTION_CHARS", "500"))
+    rate_per_minute: int = int(os.getenv("RAG_RATE_PER_MIN", "6"))  # per IP
+    rate_per_hour: int = int(os.getenv("RAG_RATE_PER_HOUR", "30"))  # per IP
+    daily_cap: int = int(os.getenv("RAG_DAILY_CAP", "300"))  # all visitors, UTC day
+    trust_proxy: bool = os.getenv("RAG_TRUST_PROXY", "0") == "1"  # read X-Forwarded-For
+    allowed_origins: tuple = tuple(
+        o for o in os.getenv("RAG_ALLOWED_ORIGINS", "https://ahmed-rajab-developer.com,http://localhost:4321").split(",") if o
+    )
+    chunk_words: int = 150
+    chunk_overlap: int = 30
+
+
+settings = Settings()

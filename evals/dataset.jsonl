@@ -1,0 +1,35 @@
+{"question": "Which company did Ahmed work for as a Flutter developer?", "expected": ["/resume", "/"]}
+{"question": "When did Ahmed work at Teqnya?", "expected": ["/resume", "/"]}
+{"question": "Where is Ahmed studying?", "expected": ["/resume", "/"]}
+{"question": "What award did Ahmed receive at the International Mathematical Olympiad?", "expected": ["/resume"]}
+{"question": "Which programming languages does Ahmed list?", "expected": ["/resume", "/"]}
+{"question": "How many users does the Perfect educational app have?", "expected": ["/resume", "/"]}
+{"question": "What is Ahmed currently learning?", "expected": ["/resume", "/"]}
+{"question": "How does bookslot prevent double bookings?", "expected": ["/projects/bookslot", "/yaeouk-rajab/bookslot"]}
+{"question": "Which payment provider does bookslot integrate with?", "expected": ["/projects/bookslot", "/yaeouk-rajab/bookslot"]}
+{"question": "How does bookslot release expired deposit holds?", "expected": ["/projects/bookslot", "/yaeouk-rajab/bookslot"]}
+{"question": "How is tenant isolation enforced in bookslot?", "expected": ["/projects/bookslot", "/yaeouk-rajab/bookslot", "/blog"]}
+{"question": "Which language and web framework is the pulsewatch backend written in?", "expected": ["/projects/pulsewatch", "/yaeouk-rajab/pulsewatch"]}
+{"question": "How does pulsewatch avoid duplicate checks after a restart?", "expected": ["/projects/pulsewatch", "/yaeouk-rajab/pulsewatch"]}
+{"question": "What alert channels does pulsewatch support?", "expected": ["/projects/pulsewatch", "/yaeouk-rajab/pulsewatch"]}
+{"question": "Which project uses pgvector and hybrid retrieval?", "expected": ["/projects/lexicon", "/yaeouk-rajab/lexicon"]}
+{"question": "Why does lexicon use a verification call instead of a similarity threshold?", "expected": ["/projects/lexicon", "/yaeouk-rajab/lexicon"]}
+{"question": "Which database does FlexCatalog use?", "expected": ["/projects/flexcatalog", "/yaeouk-rajab/flexcatalog"]}
+{"question": "What do FlexCatalog's NATS consumers build?", "expected": ["/projects/flexcatalog", "/yaeouk-rajab/flexcatalog"]}
+{"question": "Which GraphQL server library does notifyhub use?", "expected": ["/projects/notifyhub", "/yaeouk-rajab/notifyhub"]}
+{"question": "How does notifyhub deliver push notifications to iOS devices?", "expected": ["/projects/notifyhub", "/yaeouk-rajab/notifyhub"]}
+{"question": "What is privacy-forge for?", "expected": ["/projects/privacy-forge", "/yaeouk-rajab/privacy-forge"]}
+{"question": "How is the privacy-forge audit log made tamper-evident?", "expected": ["/projects/privacy-forge", "/yaeouk-rajab/privacy-forge"]}
+{"question": "What starter templates has Ahmed published?", "expected": ["/templates"]}
+{"question": "Does the Android starter template have an offline queue?", "expected": ["/templates"]}
+{"question": "Which starter template uses Keycloak?", "expected": ["/templates"]}
+{"question": "Which mobile starter uses Expo?", "expected": ["/templates"]}
+{"question": "Has Ahmed written about tenant isolation in Postgres?", "expected": ["/blog"]}
+{"question": "What did Ahmed write about the starter templates?", "expected": ["/blog"]}
+{"question": "What production app has Ahmed shipped?", "expected": ["/resume", "/"]}
+{"question": "Are Ahmed's portfolio projects production deployments with real users?", "expected": ["/"]}
+{"question": "Compare how bookslot and FlexCatalog isolate tenants.", "expected_all": [["/projects/bookslot", "/yaeouk-rajab/bookslot"], ["/projects/flexcatalog", "/yaeouk-rajab/flexcatalog"]]}
+{"question": "Which of Ahmed's projects use real-time updates, and how?", "expected_all": [["/projects/pulsewatch", "/yaeouk-rajab/pulsewatch"], ["/projects/notifyhub", "/yaeouk-rajab/notifyhub"]]}
+{"question": "Which project uses pgvector for retrieval, and which one uses a Postgres-leased scheduler?", "expected_all": [["/projects/lexicon", "/yaeouk-rajab/lexicon"], ["/projects/pulsewatch", "/yaeouk-rajab/pulsewatch"]]}
+{"question": "What award has Ahmed received?", "expected": ["/resume"]}
+{"question": "Has Ahmed won any honors or competitions?", "expected": ["/resume"]}

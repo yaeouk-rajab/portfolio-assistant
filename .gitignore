@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+*.egg-info/
+index/
+.pytest_cache/
+.ruff_cache/
+.cache/
+data/docs/*
+!data/docs/.gitkeep
+evals/last_run.json
+evals/retrieval_last.json

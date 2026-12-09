@@ -1,0 +1,24 @@
+name: answer-evals
+# Spends LLM quota, so: manual or weekly, not on every push.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+jobs:
+  answers:
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[dev]"
+      - run: rag ingest
+      - name: Validate the judge against human labels
+        run: python evals/run_judge_validation.py
+      - name: Answer evals
+        run: python evals/run_answer_evals.py --sleep 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: answer-eval-results, path: evals/last_run.json }
