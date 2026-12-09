@@ -1,0 +1,37 @@
+name: index-stamp
+# Keeps the deployed index fresh without a manual "clear build cache" click.
+# Fetches every source in sources.yaml, hashes the cleaned text, and commits index-stamp.txt
+# only when the hash changed. The Dockerfile copies that file in before `rag ingest`, so the new
+# hash invalidates the cached index layer and the host's auto-deploy rebuilds with fresh content.
+# If any listed source cannot be fetched the job fails WITHOUT committing, so a site outage never
+# triggers a rebuild with a thinner index.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * *"   # daily; scheduled runs pause after 60 days without repo activity
+permissions:
+  contents: write
+concurrency:
+  group: index-stamp
+  cancel-in-progress: false
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e .
+      - name: Recompute the content stamp
+        run: python -m ragshowcase.stamp
+      - name: Commit the stamp if it changed
+        run: |
+          if git diff --quiet -- index-stamp.txt; then
+            echo "Sources unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index-stamp.txt
+          git commit -m "Refresh index stamp: site or README content changed"
+          git push

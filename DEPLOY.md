@@ -66,6 +66,20 @@ visitor can send fake values and dodge the limit (this was found and fixed in te
 `RAG_CLIENT_IP_HEADER` (`CF-Connecting-IP` on Render, `Fly-Client-IP` on Fly; both are in the config files). Test it:
 send 8 requests with one fake `X-Forwarded-For`, then one more with a different fake value. Both must be rate-limited (429).
 
+## Keeping the index fresh
+The index is built into the image, and Docker reuses that cached layer unless something it depends on changes, so a
+changed page or README does not reach the service on its own. `.github/workflows/index-stamp.yml` fixes that: daily
+(and on demand from the Actions tab) it fetches every source in `sources.yaml`, hashes the cleaned text, and commits
+`index-stamp.txt` only when the hash changed. The Dockerfile copies that file in before `rag ingest`, so the new hash
+busts the cache and the host's auto-deploy rebuilds with fresh content. No secrets are needed.
+
+- If any listed source cannot be fetched, the job fails **without** committing, so a site outage never triggers a rebuild
+  with a thinner index. A failed run needs a look: usually a page was renamed or removed in `sources.yaml`.
+- After you publish a page you want indexed, run the workflow by hand instead of waiting for the next daily run.
+- The commit goes to `main`; if you protect that branch, allow the Actions bot to push or the job will fail.
+- GitHub pauses scheduled workflows after 60 days without repository activity. Re-enable it from the Actions tab.
+- `python -m ragshowcase.stamp --check` shows whether the stamp is stale without writing it.
+
 ## Known limits
 - Counters reset on restart (see above). Redis would fix that if you ever need more than one instance.
 - Questions go to the AI provider (Gemini). On a free tier the provider may use prompts to improve its products.

@@ -19,6 +19,10 @@ RUN pip install .
 # embedding model into FASTEMBED_CACHE_PATH, and writes /app/index.
 # Needs outbound network access at BUILD time (hosts allow this by default).
 COPY sources.yaml ./
+# index-stamp.txt holds a hash of the fetched content (see .github/workflows/index-stamp.yml).
+# Copying it in before the ingest step means a changed hash invalidates this layer, so the
+# image is rebuilt with fresh pages even though no code changed.
+COPY index-stamp.txt ./
 COPY data ./data
 RUN rag ingest --refresh && rm -rf /app/.cache
 
