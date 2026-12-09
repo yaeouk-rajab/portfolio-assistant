@@ -1,1 +1,1 @@
-pending: replaced by the index-stamp workflow's first successful run
+sha256:7959e208fc04dd2a244383510c79e91ed8cd18626cb841f24bc9573dcbc666c5
