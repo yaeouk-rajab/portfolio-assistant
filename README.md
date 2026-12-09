@@ -47,6 +47,9 @@ make test
 
 Protection (see `.env.example`): per-IP limits (6/min, 30/hour), a global daily cap, 500-char questions, CORS limited to the portfolio origin, upstream errors hidden behind a generic 502. Counters are in memory, so they are per process; use Redis if you run several instances.
 
+## Deploy
+See [DEPLOY.md](DEPLOY.md): one container, Fly.io or Render configs included, with a checklist for connecting the portfolio site.
+
 ## Design decisions
 - **Local embeddings** (no extra API key); swap in any provider in `embeddings.py`.
 - **Tiny numpy store** to keep the pipeline readable; the interface maps directly onto pgvector/Qdrant.
@@ -94,3 +97,6 @@ Three layers, all in `evals/`:
 - Small sets (35 + 40 + 18). Sampling is non-deterministic, so rerun before trusting a single score.
 - The judge is the same model family as the generator, which can favour its own style. Validate against a different model before publishing strong claims.
 - Questions were written by the project author, not real visitors.
+
+## License
+MIT, see [LICENSE](LICENSE).

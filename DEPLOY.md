@@ -1,0 +1,64 @@
+# Deploying the API
+
+The assistant is one small container (FastAPI + a baked-in search index and embedding model).
+Your portfolio is static, so the API needs its own host. Two ready-made configs: **Fly.io** (`fly.toml`)
+and **Render** (`render.yaml`). Check each host's current pricing and free-tier terms yourself; they change.
+
+You need: a host account, a Gemini API key (https://aistudio.google.com), and this repo.
+
+## Why exactly one instance
+Rate limits and the daily cap are counted **in memory**. Two instances would each allow the full limit, and a
+restart resets the counters. So run one always-on instance. If the host sleeps idle services (Render's free plan
+does), the counters reset on every wake-up: the Gemini free-tier quota is then your only hard spending backstop.
+
+## Option A: Fly.io
+```bash
+# 1. install flyctl, then:
+fly auth login
+# 2. pick a unique app name and put it in fly.toml (app = "..."), then:
+fly launch --no-deploy --copy-config
+# 3. the key is a secret, never a file:
+fly secrets set GEMINI_API_KEY=your-key-here
+# 4. build (this fetches your site + READMEs and bakes the index) and deploy:
+fly deploy
+```
+
+## Option B: Render
+New > Blueprint > pick this repo (it reads `render.yaml`). Paste `GEMINI_API_KEY` when asked.
+
+## Check it works
+```bash
+URL=https://YOUR-APP.fly.dev        # or your Render URL
+curl $URL/health                    # {"status":"ok"}
+curl -N -X POST $URL/ask/stream -H 'content-type: application/json' \
+     -d '{"question":"What has Ahmed shipped to production?"}'
+```
+You should see `event: sources`, many `event: token`, then `event: done`. From a browser on another site the
+request must be blocked by CORS (only `RAG_ALLOWED_ORIGINS` may call it).
+
+## Connect your portfolio
+1. In the portfolio repo set a repository variable `PUBLIC_ASSISTANT_URL` to the API URL (no trailing slash).
+2. Add it to the build step of `.github/workflows/deploy.yml`:
+   ```yaml
+   - run: npm run build
+     env:
+       PUBLIC_ASSISTANT_URL: ${{ vars.PUBLIC_ASSISTANT_URL }}
+   ```
+3. Deploy the site as usual. With the variable unset the widget stays off.
+
+## Operating it
+| Task | How |
+|---|---|
+| Refresh what the assistant knows | Redeploy: the image rebuild re-fetches the site and READMEs. `deploy-fly.yml` does this on demand or weekly once you add the `FLY_API_TOKEN` secret and `FLY_APP` variable. |
+| Logs | `fly logs`. Each request logs duration and token counts, **never the question text**. |
+| Rotate the API key | `fly secrets set GEMINI_API_KEY=new-key`, then revoke the old one in AI Studio. |
+| Change limits | env vars in `.env.example` (`RAG_RATE_PER_MIN`, `RAG_DAILY_CAP`, ...), then redeploy. |
+| Add a private PDF | Remove the `data/docs/*` line from `.dockerignore`, put the file in `data/docs/`, deploy from your machine. Don't commit it. |
+
+## Known limits
+- Counters reset on restart (see above). Redis would fix that if you ever need more than one instance.
+- Questions go to the AI provider (Gemini). On a free tier the provider may use prompts to improve its products.
+  The widget tells visitors not to enter personal data.
+- `fly.toml` and `render.yaml` are syntax-checked but were not run through the hosts' own validators, and the
+  Docker image itself was not built in the authoring environment (no Docker daemon). The same steps were replayed in a
+  clean directory and passed; expect to fix small host-specific things on the first deploy.

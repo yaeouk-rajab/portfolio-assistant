@@ -1,8 +1,30 @@
+# Portfolio assistant API. The search index and the embedding model are baked into
+# the image at build time, so a cold start only has to load them (no downloads).
 FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    FASTEMBED_CACHE_PATH=/app/.fastembed \
+    RAG_INDEX_DIR=/app/index \
+    RAG_CACHE_DIR=/app/.cache
+
 WORKDIR /app
+
+# Dependencies first so this layer is cached when only sources/data change.
 COPY pyproject.toml ./
 COPY src ./src
+RUN pip install .
+
+# Build the index: fetches the pages/READMEs listed in sources.yaml, downloads the
+# embedding model into FASTEMBED_CACHE_PATH, and writes /app/index.
+# Needs outbound network access at BUILD time (hosts allow this by default).
+COPY sources.yaml ./
 COPY data ./data
-RUN pip install --no-cache-dir . && rag ingest data/docs
-EXPOSE 8000
-CMD ["uvicorn", "ragshowcase.api:app", "--host", "0.0.0.0", "--port", "8000"]
+RUN rag ingest --refresh && rm -rf /app/.cache
+
+RUN useradd --create-home --uid 10001 app && chown -R app:app /app
+USER app
+
+EXPOSE 8080
+# Hosts like Render inject $PORT; Fly uses internal_port 8080.
+CMD ["sh", "-c", "exec uvicorn ragshowcase.api:app --host 0.0.0.0 --port ${PORT:-8080}"]

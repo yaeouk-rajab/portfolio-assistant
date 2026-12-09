@@ -1,0 +1,18 @@
+name: deploy-fly
+# Redeploying rebuilds the image, which re-fetches the site/READMEs and rebuilds the search
+# index. Run it after you publish site changes. Needs repo secret FLY_API_TOKEN and
+# repo variable FLY_APP (so it does nothing until you set them up).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 1"
+jobs:
+  deploy:
+    if: ${{ vars.FLY_APP != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --remote-only --app "${{ vars.FLY_APP }}"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

@@ -1,8 +1,10 @@
 import json
 import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
@@ -11,9 +13,25 @@ from .config import settings
 from .generate import answer, answer_stream, cited
 from .limits import Guard, Limited
 from .llm import LLMError
+from .retrieve import retrieve
 
-log = logging.getLogger("ragshowcase")
-app = FastAPI(title="Portfolio Assistant", docs_url=None, redoc_url=None)
+if not logging.getLogger().handlers:  # uvicorn leaves the root logger bare, which hides INFO
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("ragshowcase")  # logs timing/tokens only, never the visitor's question
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Load the index and embedding model before the first visitor asks anything."""
+    try:
+        await run_in_threadpool(retrieve, "warm up", 1)
+        log.info("warm-up done")
+    except FileNotFoundError as e:  # no index yet: stay up, /ask answers 503 with a clear message
+        log.warning("warm-up skipped: %s", e)
+    yield
+
+
+app = FastAPI(title="Portfolio Assistant", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.allowed_origins),

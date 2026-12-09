@@ -108,3 +108,18 @@ def test_retry_after_is_exposed_to_browsers_on_cors_429(monkeypatch):
     r = c.post("/ask", json={"question": "x"}, headers=h)
     assert r.status_code == 429
     assert "retry-after" in r.headers["access-control-expose-headers"].lower()
+
+
+def test_startup_warms_up_retrieval_and_survives_a_missing_index(monkeypatch):
+    calls = []
+    monkeypatch.setattr(api, "retrieve", lambda q, k=None: calls.append(q) or [])
+    with TestClient(api.app):
+        pass
+    assert calls == ["warm up"]
+
+    def no_index(q, k=None):
+        raise FileNotFoundError("No index")
+
+    monkeypatch.setattr(api, "retrieve", no_index)
+    with TestClient(api.app) as c:  # must not crash on startup
+        assert c.get("/health").json() == {"status": "ok"}

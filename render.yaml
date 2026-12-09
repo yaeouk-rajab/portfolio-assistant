@@ -1,0 +1,17 @@
+# Render Blueprint (alternative to Fly.io). Create it from the dashboard: New > Blueprint.
+services:
+  - type: web
+    name: portfolio-assistant
+    runtime: docker
+    plan: free            # free web services sleep when idle: cold starts, and the in-memory limits reset
+    healthCheckPath: /health
+    numInstances: 1       # the limits live in memory; more than one instance multiplies them
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false       # you paste the value in the dashboard; it is never stored in this file
+      - key: RAG_LLM_PROVIDER
+        value: gemini
+      - key: RAG_ALLOWED_ORIGINS
+        value: https://ahmed-rajab-developer.com
+      - key: RAG_TRUST_PROXY
+        value: "1"

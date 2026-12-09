@@ -1,0 +1,36 @@
+# Fly.io config. Change `app` (names are global) and, if you like, the region.
+app = "portfolio-assistant-CHANGE-ME"
+primary_region = "fra"
+
+[build]
+
+[env]
+  RAG_LLM_PROVIDER = "gemini"
+  RAG_ALLOWED_ORIGINS = "https://ahmed-rajab-developer.com"
+  RAG_TRUST_PROXY = "1"          # behind Fly's proxy: use X-Forwarded-For as the client IP
+  # GEMINI_API_KEY is a secret: `fly secrets set GEMINI_API_KEY=...` (never put it here)
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Exactly one always-on machine. The rate limits and the daily cap live in memory,
+  # so a second machine would double them and a stop/start would reset them.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 20
+    hard_limit = 40
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
