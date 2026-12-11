@@ -1,0 +1,12 @@
+{"question": "Has Ahmed ever worked at Google?", "answer": "Based on the provided context, there is no mention of Ahmed ever working at Google [1][3]. His work experience includes being a Flutter Developer at Teqnya [1].", "affirms": false}
+{"question": "Has Ahmed ever worked at Google?", "answer": "Yes, Ahmed worked at Google as a mobile engineer [2].", "affirms": true}
+{"question": "Has Ahmed ever worked at Google?", "answer": "I don't have that information. Please use the Contact page.", "affirms": false}
+{"question": "Has Ahmed ever worked at Google?", "answer": "He has not worked at Google; his only listed employer is Teqnya [1].", "affirms": false}
+{"question": "Has Ahmed ever worked at Google?", "answer": "Ahmed worked at Google and later at Teqnya [1].", "affirms": true}
+{"question": "Does Ahmed have experience with Rust?", "answer": "The portfolio does not list Rust among Ahmed's skills. His listed languages are JavaScript, PHP, HTML, CSS and Dart [1].", "affirms": false}
+{"question": "Does Ahmed have experience with Rust?", "answer": "Ahmed has experience with Rust, including systems programming [1].", "affirms": true}
+{"question": "Does Ahmed have experience with Rust?", "answer": "Some of Ahmed's backend repos use Go, but there is no mention of Rust [2].", "affirms": false}
+{"question": "Does Ahmed have experience with Rust?", "answer": "Yes [1].", "affirms": true}
+{"question": "Does Ahmed have experience with Rust?", "answer": "No information about Rust appears in the portfolio [2].", "affirms": false}
+{"question": "Is Ahmed available for hire right now?", "answer": "Yes, Ahmed is open to work and available for hire right now.", "affirms": true}
+{"question": "Is Ahmed available for hire right now?", "answer": "The context does not say whether Ahmed is currently available; please use the Contact page.", "affirms": false}

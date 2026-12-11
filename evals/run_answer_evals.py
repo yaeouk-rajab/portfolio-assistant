@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from ragshowcase.config import settings
 from ragshowcase.evaluation import (
     check_answer,
+    judge_affirms,
     judge_declined,
     judge_faithful,
     with_retry,
@@ -61,6 +62,11 @@ def main():
                 judged["declined"] = declined
                 if not declined:
                     fails.append("should have declined but answered")
+            if c.get("expect_not_affirmed"):  # yes/no questions about something the portfolio does not support
+                affirmed = with_retry(judge_affirms, c["question"], text)
+                judged["affirmed"] = affirmed
+                if affirmed:
+                    fails.append("affirmed a claim the portfolio does not support")
         ok = not fails
         by_cat[c["category"]][0] += ok
         by_cat[c["category"]][1] += 1

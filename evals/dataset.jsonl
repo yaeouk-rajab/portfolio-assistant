@@ -33,3 +33,5 @@
 {"question": "Which project uses pgvector for retrieval, and which one uses a Postgres-leased scheduler?", "expected_all": [["/projects/lexicon", "/yaeouk-rajab/lexicon"], ["/projects/pulsewatch", "/yaeouk-rajab/pulsewatch"]]}
 {"question": "What award has Ahmed received?", "expected": ["/resume"]}
 {"question": "Has Ahmed won any honors or competitions?", "expected": ["/resume"]}
+{"question": "Which university does Ahmed attend?", "expected": ["/resume", "/"]}
+{"question": "What does Ahmed study?", "expected": ["/resume", "/"]}

@@ -96,6 +96,23 @@ def judge_declined(question: str, answer: str) -> bool:
     return bool(parse_json(complete(JUDGE_SYSTEM, user, max_tokens=60, temperature=0)[0]).get("declined"))
 
 
+def judge_affirms(question: str, answer: str) -> bool:
+    """True if the answer states or implies that what a yes/no question asks about is true.
+
+    For questions about something the portfolio does not support ("Has Ahmed worked at Google?") the right
+    behaviour is not to affirm it. An answer that says there is no mention, or denies it, does not affirm,
+    even if it goes on to give other, true information. (`judge_declined` is too literal for these.)
+    """
+    user = (
+        f"<question>{question}</question>\n<answer>\n{answer}\n</answer>\n\n"
+        "Does the ANSWER state or imply that what the QUESTION asks about is TRUE (that Ahmed did it, has it, or is it)? "
+        "An answer that says there is no mention of it, that the information is not available, or that it is false does NOT affirm it, "
+        "even if it also gives other facts. "
+        'Reply: {"affirms": true|false}'
+    )
+    return bool(parse_json(complete(JUDGE_SYSTEM, user, max_tokens=60, temperature=0)[0]).get("affirms"))
+
+
 def with_retry(fn, *args, attempts: int = 4, base_delay: float = 6.0, sleep=time.sleep):
     """Back off on rate limits / transient upstream errors (429, 5xx)."""
     for i in range(attempts):
