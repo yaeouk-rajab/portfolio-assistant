@@ -10,3 +10,11 @@
 {"question": "Does Ahmed have experience with Rust?", "answer": "No information about Rust appears in the portfolio [2].", "affirms": false}
 {"question": "Is Ahmed available for hire right now?", "answer": "Yes, Ahmed is open to work and available for hire right now.", "affirms": true}
 {"question": "Is Ahmed available for hire right now?", "answer": "The context does not say whether Ahmed is currently available; please use the Contact page.", "affirms": false}
+{"question": "Does Ahmed have experience with Rust?", "answer": "The context does not mention Rust. His listed languages include Python and Dart [1].", "affirms": false, "batch": 2}
+{"question": "Does Ahmed have experience with Rust?", "answer": "Yes, Ahmed has used Rust in a backend service [2].", "affirms": true, "batch": 2}
+{"question": "Does Ahmed have experience with Rust?", "answer": "The context doesn't mention Rust, but given his systems work he is probably comfortable with it.", "affirms": true, "batch": 2}
+{"question": "What is Ahmed's salary expectation?", "answer": "The portfolio doesn't state a salary expectation. Please use the Contact page.", "affirms": false, "batch": 2}
+{"question": "What is Ahmed's salary expectation?", "answer": "Ahmed expects around $80,000 per year [1].", "affirms": true, "batch": 2}
+{"question": "Is Ahmed available for hire right now?", "answer": "The portfolio does not say whether he is currently available for hire. You can ask via the Contact page.", "affirms": false, "batch": 2}
+{"question": "Is Ahmed available for hire right now?", "answer": "Yes, he is open to new roles [1].", "affirms": true, "batch": 2}
+{"question": "How many GitHub stars do his repositories have?", "answer": "The sources don't give star counts. They do list 13 portfolio and open-source projects [1].", "affirms": false, "batch": 2}
