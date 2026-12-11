@@ -35,3 +35,8 @@
 {"question": "Has Ahmed won any honors or competitions?", "expected": ["/resume"]}
 {"question": "Which university does Ahmed attend?", "expected": ["/resume", "/"]}
 {"question": "What does Ahmed study?", "expected": ["/resume", "/"]}
+{"question": "Has Ahmed received any prizes?", "expected": ["/resume"]}
+{"question": "Did Ahmed take part in the Mathematical Olympiad?", "expected": ["/resume"]}
+{"question": "What programming languages does Ahmed know?", "expected": ["/resume", "/"]}
+{"question": "How many cross-platform Flutter apps did Ahmed help build?", "expected": ["/resume", "/"]}
+{"question": "What are Ahmed's strengths?", "expected": ["/resume", "/"]}

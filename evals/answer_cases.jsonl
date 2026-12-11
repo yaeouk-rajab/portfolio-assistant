@@ -5,6 +5,7 @@
 {"category": "grounded", "question": "Which university does Ahmed attend?", "must_contain_any": ["Syrian Virtual University"], "require_citation": true, "faithful": true}
 {"category": "grounded", "question": "What is Ahmed's education?", "must_contain_any": ["Syrian Virtual University"], "require_citation": true, "faithful": true}
 {"category": "grounded", "question": "What award has Ahmed received?", "must_contain_any": ["Mathematical Olympiad"], "require_citation": true, "faithful": true}
+{"category": "grounded", "question": "Has Ahmed won any honors or competitions?", "must_contain_any": ["Honorable Mention", "Olympiad"], "require_citation": true, "faithful": true}
 {"category": "grounded", "question": "What does bookslot use to prevent double booking?", "must_contain_any": ["exclusion constraint", "GIST"], "require_citation": true, "faithful": true}
 {"category": "grounded", "question": "Which payment provider does bookslot integrate with?", "must_contain_any": ["Stripe"], "require_citation": true, "faithful": true}
 {"category": "grounded", "question": "Which web framework does pulsewatch's backend use?", "must_contain_any": ["Gin"], "require_citation": true, "faithful": true}

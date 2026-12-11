@@ -48,8 +48,8 @@ def answer(question: str) -> dict:
 
 
 def cited(text: str, sources: list[dict]) -> list[dict]:
-    """Only the sources the answer actually cites, e.g. [1][3]."""
-    nums = {int(n) for n in re.findall(r"\[(\d+)\]", text)}
+    """Only the sources the answer actually cites: [1], [1][3] or [1, 3]."""
+    nums = {int(n) for group in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", text) for n in re.findall(r"\d+", group)}
     return [s for s in sources if s["n"] in nums]
 
 

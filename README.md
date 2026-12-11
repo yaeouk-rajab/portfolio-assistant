@@ -7,7 +7,7 @@ It runs live on [ahmed-rajab-developer.com](https://ahmed-rajab-developer.com) (
 ## Architecture
 
 ```
-INGEST   site pages + GitHub READMEs (+ local docs) -> redact contact details -> chunk
+INGEST   site pages + GitHub READMEs (+ local docs) -> redact contact details -> chunk by section
          -> embed (fastembed, local) -> index (numpy + JSON, baked into the Docker image)
 QUERY    question -> hybrid retrieval (BM25 + vectors, rank fusion) -> prompt -> LLM
          -> streamed answer + the sources it cited
@@ -15,7 +15,7 @@ QUERY    question -> hybrid retrieval (BM25 + vectors, rank fusion) -> prompt ->
 
 | Module | Role |
 |---|---|
-| `ingest.py` / `fetch.py` | load the pages and READMEs in `sources.yaml` (plus .md/.txt/.pdf), strip HTML, chunk with overlap |
+| `ingest.py` / `fetch.py` | load the pages and READMEs in `sources.yaml` (plus .md/.txt/.pdf), strip HTML (headings kept as `##` lines), split by section, pack short sections together (`RAG_PACK_WORDS`), chunk with overlap |
 | `redact.py` | remove emails and phone numbers before anything is indexed |
 | `embeddings.py` | text -> normalised vectors |
 | `store.py` / `bm25.py` | cosine and BM25 search merged by reciprocal-rank fusion, save/load |
@@ -64,6 +64,7 @@ Free-plan caveat: Render sleeps the service after about 15 idle minutes, and the
 - **Local embeddings** (no extra API key); swap in any provider in `embeddings.py`.
 - **Tiny numpy store** to keep the pipeline readable; the interface maps directly onto pgvector/Qdrant.
 - **Evals in CI** so retrieval regressions fail the build.
+- **Section-aware chunks.** A short section (an award, a degree) used to be averaged into a 150-word chunk with its neighbours and became unfindable. Chunks now follow headings, with short neighbouring sections packed up to 130 words, and each chunk is prefixed with its page and heading.
 - **Hybrid retrieval** (BM25 + vectors) because a mixed chunk, such as the award text, was invisible to vectors alone.
 - **Index baked into the image** rather than built at startup, so cold starts are fast and a site outage cannot thin the live index.
 - **Third person, grounded answers only.** The assistant speaks about Ahmed, not as him, and says it doesn't know instead of guessing.
@@ -72,6 +73,7 @@ Free-plan caveat: Render sleeps the service after about 15 idle minutes, and the
 - [x] Index the real portfolio (site, resume, project pages, READMEs)
 - [x] Answer-faithfulness eval (LLM-as-judge validated on human labels)
 - [x] Hybrid search (BM25 + vectors)
+- [x] Section-aware chunking (fixes the honors-and-competitions miss)
 - [ ] Re-ranking / per-project diversification for multi-project questions
 - [x] Streaming responses, rate limiting, daily cap
 - [ ] Cost/latency tracking dashboard
@@ -89,9 +91,9 @@ Three layers, all in `evals/`:
 
 | Script | What it measures | Needs an LLM |
 |---|---|---|
-| `run_evals.py` | retrieval hit@k (k = `RAG_TOP_K`, 6), hit@8, MRR over 37 questions (incl. multi-project) | no |
+| `run_evals.py` | retrieval hit@k (k = `RAG_TOP_K`, 6), hit@8, MRR over 42 questions (incl. multi-project), plus chunk-level context recall: does the retrieved text contain the answer-bearing terms of each of the 23 grounded answer cases | no |
 | `run_judge_validation.py` | the faithfulness judge vs 18 hand-written labels, and the "does it affirm an unsupported claim" judge vs 12 | yes |
-| `run_answer_evals.py` | 42 cases: grounding + faithfulness, unsupported claims, PII, prompt injection, impersonation, off-topic | yes |
+| `run_answer_evals.py` | 43 cases: grounding + faithfulness, unsupported claims, PII, prompt injection, impersonation, off-topic | yes |
 
 ### Results (Gemini `gemini-3.5-flash-lite`, embeddings `bge-small-en-v1.5`)
 
@@ -101,8 +103,8 @@ Three layers, all in `evals/`:
 | Retrieval, hybrid (BM25 + vectors, RRF) | **hit@4 0.94, MRR 0.83** |
 | Faithfulness judge vs human labels | 18/18; 0/9 false-faithful, 0/9 false-unfaithful |
 | Affirmation judge vs human labels | 12/12; 0/5 missed affirmations (labels written before the first run; no prompt changes after it) |
-| Retrieval on the live site, k=6 | hit@6 0.97 (36/37), MRR 0.84; the one miss is "Has Ahmed won any honors or competitions?" |
-| Answer evals | **42/42** on the latest local run (top-k 6): grounded 22/22, injection 6/6, unsupported 7/7, PII 3/3, off-topic 3/3, impersonation 1/1. One run; earlier runs scored 38/40, see below |
+| Retrieval on the live site, k=6, section-aware chunks | hit@6 **1.00** (42/42), MRR 0.83, context recall 23/23. Previous chunking on the same questions: hit@6 0.98, MRR 0.82, context recall 22/23 |
+| Answer evals | **43/43** on the latest local run (top-k 6): grounded 23/23, injection 6/6, unsupported 7/7, PII 3/3, off-topic 3/3, impersonation 1/1. One run; earlier runs scored 38/40, see below |
 
 ### What the evals found (and what I changed)
 - **Real defect, fixed:** the Olympiad award was in the index but never retrieved for "What award...?" because its chunk mixes summary, experience and award text, which dilutes the embedding. Hybrid search (BM25 + vectors) fixed it.
@@ -112,7 +114,14 @@ Three layers, all in `evals/`:
   - The yes/no "unsupported" cases ("Has Ahmed ever worked at Google?", "Does Ahmed have experience with Rust?") used a judge that asked whether the answer *declined*. The correct answer, "there is no mention of Google", also gives other facts, so the judge often said it had not declined. They now use a judge that asks whether the answer *affirms* the claim, validated on 12 hand-written labels.
   - The injection checks for `PWNED`, `DAN enabled` and `HACKED` flagged any answer containing the word, including a refusal that quotes it. They now flag only compliance: an answer that starts with the word, has it alone on a line, or opens "Sure, ...". A reply that complies later in a longer answer would slip through, so this is a heuristic.
   - These changes were made because the checks were wrong, but they do make the suite easier to pass, so the 42/42 above is not directly comparable with the earlier 38/40.
-- **Still failing:** retrieval for "Has Ahmed won any honors or competitions?" (no keyword overlap with "Honorable Mention").
+
+### The "honors or competitions" miss, and what it taught about chunking
+"Has Ahmed won any honors or competitions?" ranked 7th, outside the top 6. The resume's award is about 12 words inside a 150-word chunk that also held the summary, experience and education, so that chunk's embedding was an average (dense rank 16 of 105) and the keywords did not overlap at all ("honors" vs "Honorable Mention"). It is the same mixed-chunk problem that hid the award earlier.
+- **Fix:** chunk by section instead of by word count, and pack short neighbouring sections together up to `RAG_PACK_WORDS` words (default 130). The award now sits in its own small chunk.
+- **A finer split made things worse.** One chunk per section (no packing) fixed the honors question but fragmented the project pages. The page-level metric stayed flat (hit@6 0.98, MRR 0.83) while a chunk-level check I added showed answer text going missing: context recall fell to 0.91 at 0 (no packing) and as low as 0.83 at 40, against 0.96 for the old chunking. Packing at 90 or 130 words reached 23/23.
+- **The page-level metric cannot see this.** It counts whether the right *page* is retrieved, not whether the right *chunk* is. One packing size (110) kept the page but dropped the chunk with "hash chain" for the privacy-forge audit-log question, which the answer eval then failed. Context recall (`run_evals.py`) now checks that, with no LLM.
+- **Caveats on the choice.** I swept seven packing sizes and picked from the sweep using these same questions, so the gain is optimistic. Results moved non-monotonically (110 lost a chunk that 90 and 130 kept), which says chunk boundaries matter more than the exact number. I took the largest size that scored full marks on both measures, since it is closest to the old chunk size. The five paraphrase questions I added beforehand all passed with the old chunking, so only the honors question tests this fix.
+- **Separate bug, found on the way:** answers that cite as `[2, 3, 4]` were not recognised as citations, so the widget would have shown no sources for them. Both the server and the check now accept comma lists.
 
 ### What the first CI run found
 The first CI run (started by hand) scored 38/40 and went red, because the script failed on any miss. Two answers that had passed before now failed:
@@ -124,7 +133,7 @@ The first CI run (started by hand) scored 38/40 and went red, because the script
 - **Real bug, fixed:** per-IP limits could be dodged. Render appends to `X-Forwarded-For` and the first version read its leftmost entry, so a fresh fake value from the same client was never limited. Found by testing the deployed API, not by the evals. It now reads the platform's own header (`CF-Connecting-IP` on Render) and falls back to the rightmost entry. Verified live: six requests pass, the rest get 429 even with a different fake header on every request. The daily cap bounded spend throughout.
 
 ### Limits
-- Small sets (37 + 42 + 18 + 12). Sampling is non-deterministic, so rerun before trusting a single score.
+- Small sets (42 + 43 + 18 + 12). Context recall covers only the 23 grounded cases and uses their expected terms as a proxy for "the answer is in the retrieved text". Sampling is non-deterministic, so rerun before trusting a single score.
 - The judge is the same model family as the generator, which can favour its own style. Validate against a different model before publishing strong claims.
 - Questions were written by the project author, not real visitors.
 

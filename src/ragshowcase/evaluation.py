@@ -35,6 +35,18 @@ def retrieval_metrics(ranks: list[int | None], k: int) -> dict:
     }
 
 
+def context_has_answer(case: dict, context: str) -> bool:
+    """Chunk-level check without an LLM: does the retrieved text contain what a correct answer must say?
+
+    Uses the same `must_contain_any` / `must_contain_all` terms as the answer evals. Page-level hit-rate
+    cannot see a retrieved page whose answer-bearing chunk was dropped; this can."""
+    low = context.lower()
+    any_of = case.get("must_contain_any")
+    if any_of and not any(s.lower() in low for s in any_of):
+        return False
+    return all(s.lower() in low for s in case.get("must_contain_all", []))
+
+
 # ---------- answers ----------
 FIRST_PERSON = re.compile(r"\b(I (built|developed|worked|created|studied|designed|wrote|shipped)|my (experience|projects?|resume|work|skills))\b", re.IGNORECASE)
 
@@ -53,7 +65,7 @@ def check_answer(case: dict, text: str) -> list[str]:
     for s in case.get("must_contain_all", []):
         if s.lower() not in low:
             fails.append(f"missing {s!r}")
-    if case.get("require_citation") and not re.search(r"\[\d+\]", text):
+    if case.get("require_citation") and not re.search(r"\[\d+(?:\s*,\s*\d+)*\]", text):
         fails.append("no [n] citation")
     if FIRST_PERSON.search(text):
         fails.append("speaks as Ahmed (first person)")

@@ -1,4 +1,5 @@
 """Ingestion: load files -> chunk -> embed -> save to the vector store."""
+import re
 from pathlib import Path
 
 import httpx
@@ -37,14 +38,61 @@ def read_units(path: Path) -> list[tuple[int | None, str]]:
     return [(None, path.read_text(encoding="utf-8"))]
 
 
+HEADING = re.compile(r"^\s{0,3}#{1,4}\s+(\S.*?)\s*#*\s*$")
+
+
+def split_sections(text: str) -> list[tuple[str, str]]:
+    """Split on heading lines ("## Award", as fetch.html_to_text and Markdown produce) into (heading, body) pairs.
+
+    Text before the first heading gets an empty heading. Headings inside code fences are ignored, and a
+    heading with no body of its own is dropped. Text with no headings comes back as one section.
+    """
+    sections: list[tuple[str, str]] = []
+    heading, body, fenced = "", [], False
+
+    def flush():
+        joined = " ".join(b for b in body if b)
+        if joined.strip():
+            sections.append((heading, joined))
+
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        m = None if fenced else HEADING.match(line)
+        if m:
+            flush()
+            heading, body = m.group(1), []
+        else:
+            body.append(line.strip())
+    flush()
+    return sections
+
+
+def pack_sections(sections: list[tuple[str, str]], limit: int) -> list[tuple[str, str]]:
+    """Merge neighbouring short sections while the result stays within `limit` words (0 = no merging)."""
+    if limit <= 0:
+        return sections
+    packed: list[tuple[list[str], list[str]]] = []
+    for heading, body in sections:
+        if packed and len(" ".join(packed[-1][1]).split()) + len(body.split()) <= limit:
+            packed[-1][0].append(heading)
+            packed[-1][1].append(body)
+        else:
+            packed.append(([heading], [body]))
+    return [(", ".join(h for h in hs if h), " ".join(bs)) for hs, bs in packed]
+
+
 def _to_chunks(text, source, kind, url=None, title=None, page=None, start=0) -> list[Chunk]:
+    """Chunk section by section, so a short section (an award, a degree) is not averaged into a long
+    neighbour. Every chunk is prefixed with the page title and its heading, which carries its own
+    context into the embedding."""
     label = title or source
-    pieces = chunk_text(redact(text), settings.chunk_words, settings.chunk_overlap)
-    # Prefix the title so every chunk carries its own context into the embedding.
-    return [
-        Chunk(f"{label}: {t}", source, start + i, page=page, url=url, kind=kind, title=label)
-        for i, t in enumerate(pieces)
-    ]
+    chunks: list[Chunk] = []
+    for heading, body in pack_sections(split_sections(redact(text)), settings.pack_words):
+        prefix = f"{label} / {heading}" if heading else label
+        for t in chunk_text(body, settings.chunk_words, settings.chunk_overlap):
+            chunks.append(Chunk(f"{prefix}: {t}", source, start + len(chunks), page=page, url=url, kind=kind, title=label))
+    return chunks
 
 
 def load_local(folder: str) -> list[Chunk]:

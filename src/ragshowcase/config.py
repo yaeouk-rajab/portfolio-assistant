@@ -9,6 +9,7 @@ class Settings:
     embed_model: str = os.getenv("RAG_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
     embed_backend: str = os.getenv("RAG_EMBED_BACKEND", "fastembed")  # or "hash" (offline, lexical)
     hybrid: bool = os.getenv("RAG_HYBRID", "1") == "1"  # fuse BM25 keywords with vector search
+    pack_words: int = int(os.getenv("RAG_PACK_WORDS", "130"))  # pack short neighbouring sections up to N words (0 = one chunk run per section)
     top_k: int = int(os.getenv("RAG_TOP_K", "6"))
     index_dir: str = os.getenv("RAG_INDEX_DIR", "index")
     sources_file: str = os.getenv("RAG_SOURCES", "sources.yaml")

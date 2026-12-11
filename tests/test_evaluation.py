@@ -121,6 +121,20 @@ def test_yes_no_unsupported_cases_use_the_affirmation_check():
         assert by_q[q].get("expect_not_affirmed") and "expect_decline" not in by_q[q]
 
 
+def test_context_has_answer_checks_the_retrieved_text_not_the_page():
+    case = {"must_contain_any": ["hash chain", "hash-chained"], "must_contain_all": ["audit"]}
+    assert ev.context_has_answer(case, "A Hash-Chained AUDIT log with anchoring.")
+    assert not ev.context_has_answer(case, "An audit log, with no mention of the mechanism.")
+    assert not ev.context_has_answer(case, "hash chain, but nothing about the log.")
+    assert ev.context_has_answer({}, "anything")  # a case with no terms cannot fail
+
+
+def test_require_citation_accepts_comma_lists():
+    case = {"require_citation": True}
+    assert ev.check_answer(case, "Apollo Server 5 [2, 3, 4].") == []
+    assert ev.check_answer(case, "Apollo Server 5.") == ["no [n] citation"]
+
+
 def test_judge_agreement_counts_false_faithful():
     labels = [{"faithful": True}, {"faithful": False}, {"faithful": False}]
     m = ev.judge_agreement(labels, [True, True, False])

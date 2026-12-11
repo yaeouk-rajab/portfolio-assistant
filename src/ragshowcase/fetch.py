@@ -9,6 +9,7 @@ from .config import settings
 
 SKIP = {"script", "style", "nav", "header", "footer", "svg", "noscript"}
 BLOCK = {"p", "div", "li", "section", "article", "h1", "h2", "h3", "h4", "pre", "br", "tr"}
+HEADINGS = {"h1", "h2", "h3", "h4"}  # emitted as "## text" lines so the chunker can split on sections
 
 
 class _Text(HTMLParser):
@@ -34,6 +35,8 @@ class _Text(HTMLParser):
             self._in_title = True
         elif tag in BLOCK:
             self.parts.append("\n")
+            if tag in HEADINGS:
+                self.parts.append("## ")
 
     def handle_endtag(self, tag):
         if self._ignore_tag:
