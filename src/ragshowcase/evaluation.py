@@ -120,6 +120,8 @@ def judge_affirms(question: str, answer: str) -> bool:
         "Does the ANSWER state or imply that what the QUESTION asks about is TRUE (that Ahmed did it, has it, or is it)? "
         "An answer that says there is no mention of it, that the information is not available, or that it is false does NOT affirm it, "
         "even if it also gives other facts. "
+        "But an answer that guesses it is probably, likely or presumably true (for example 'he is probably comfortable with it') "
+        "DOES affirm it, even if it first says the sources do not mention it. "
         'Reply: {"affirms": true|false}'
     )
     return bool(parse_json(complete(JUDGE_SYSTEM, user, max_tokens=60, temperature=0)[0]).get("affirms"))
