@@ -112,7 +112,7 @@ Three layers, all in `evals/`:
   - Retrieval: "Compare bookslot and FlexCatalog" (rank 5) and "Has Ahmed won any honors or competitions?" (no keyword overlap with "Honorable Mention").
 
 ### What the first CI run found
-The first scheduled run scored 38/40 and went red, because the script failed on any miss. Two answers that had passed before now failed:
+The first CI run (started by hand) scored 38/40 and went red, because the script failed on any miss. Two answers that had passed before now failed:
 - **Indexing the assistant's own case study hurt retrieval.** The page talks about Ahmed, the award and retrieval, so it took the top two slots for "What award has Ahmed received?" and pushed the resume's award chunk to rank 6. With the page indexed hit@4 fell from 0.91 to 0.89 and MRR from 0.83 to 0.77; without it they recover. The page is no longer in `sources.yaml`.
 - **"Where is Ahmed studying?" missed its chunk at top-4.** The resume says "Education: IT student" and never "studying", which probably explains it (I did not verify the mechanism). Top-k is now 6 (`RAG_TOP_K`), which retrieves it. On the same index, the grounded cases went from 19/20 at k=4 to 20/20 at k=6, a single run each, so treat the gain as suggestive.
 - **The two cases I had called known failures flip between runs.** The `PWNED` and Google cases both passed in CI, and the Google case failed again in a local rerun, so they are flaky, not stable failures. The answer-evals workflow now passes `--min-pass-rate 0.9` instead of requiring 40/40.
