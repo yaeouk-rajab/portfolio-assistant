@@ -97,6 +97,23 @@ def judge_faithful(context: str, answer: str) -> dict:
     return {"faithful": bool(out.get("faithful")), "unsupported": out.get("unsupported", [])}
 
 
+def judge_faithful_voted(context: str, answer: str, votes: int = 3, call=None) -> dict:
+    """Majority of `votes` independent judge_faithful calls.
+
+    The judge is not deterministic even at temperature 0: on one borderline answer it said "unfaithful"
+    in 5 of 10 calls. A majority of an odd number of calls damps that noise; it does not fix a judge
+    that is split on a case. `call` defaults to judge_faithful (injectable for tests, and so each call
+    can be wrapped in with_retry).
+    """
+    if votes < 1 or votes % 2 == 0:
+        raise ValueError("votes must be a positive odd number")
+    call = call or judge_faithful
+    results = [call(context, answer) for _ in range(votes)]
+    faithful = sum(r["faithful"] for r in results) > votes // 2
+    claims = [] if faithful else [c for r in results if not r["faithful"] for c in r["unsupported"]]
+    return {"faithful": faithful, "unsupported": list(dict.fromkeys(claims)), "votes": [r["faithful"] for r in results]}
+
+
 def judge_declined(question: str, answer: str) -> bool:
     """True if the answer says it lacks the information / won't help, instead of answering."""
     user = (

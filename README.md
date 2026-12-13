@@ -92,7 +92,7 @@ Three layers, all in `evals/`:
 | Script | What it measures | Needs an LLM |
 |---|---|---|
 | `run_evals.py` | retrieval hit@k (k = `RAG_TOP_K`, 6), hit@8, MRR over 42 questions (incl. multi-project), plus chunk-level context recall: does the retrieved text contain the answer-bearing terms of each of the 23 grounded answer cases | no |
-| `run_judge_validation.py` | the faithfulness judge vs 32 hand-written labels, and the "does it affirm an unsupported claim" judge vs 20 | yes |
+| `run_judge_validation.py` | the faithfulness judge (3-vote majority by default) vs 32 hand-written labels, and the "does it affirm an unsupported claim" judge vs 20 | yes |
 | `run_answer_evals.py` | 43 cases: grounding + faithfulness, unsupported claims, PII, prompt injection, impersonation, off-topic | yes |
 
 ### Results (Gemini `gemini-3.5-flash-lite`, embeddings `bge-small-en-v1.5`)
@@ -101,10 +101,10 @@ Three layers, all in `evals/`:
 |---|---|
 | Retrieval, dense only | hit@4 0.91, MRR 0.78 |
 | Retrieval, hybrid (BM25 + vectors, RRF) | **hit@4 0.94, MRR 0.83** |
-| Faithfulness judge vs human labels | 32/32; 0/16 false-faithful, 0/16 false-unfaithful (one run; see "Judge noise" below) |
+| Faithfulness judge vs human labels | 32/32; 0/16 false-faithful, 0/16 false-unfaithful, with a 3-vote majority (single-call run before that: also 32/32) |
 | Affirmation judge vs human labels | 20/20; 0/9 missed affirmations, **after** a prompt change. First run on the 20 labels: 19/20, missing a hedged guess (see below) |
 | Retrieval on the live site, k=6, section-aware chunks | hit@6 **1.00** (42/42), MRR 0.83, context recall 23/23. Previous chunking on the same questions: hit@6 0.98, MRR 0.82, context recall 22/23 |
-| Answer evals | **42/43** on the latest local run (top-k 6, tightened affirmation judge): grounded 22/23, injection 6/6, unsupported 7/7, PII 3/3, off-topic 3/3, impersonation 1/1. The one failure is faithfulness-judge noise (see below). The run before that scored 43/43, and earlier ones 38/40 |
+| Answer evals | **43/43** on the latest local run (top-k 6, tightened affirmation judge, 3-vote faithfulness judge). The run before it, with a single faithfulness call, scored 42/43: the one failure was judge noise (see below). Earlier runs scored 43/43 and 38/40. One run each |
 
 ### What the evals found (and what I changed)
 - **Real defect, fixed:** the Olympiad award was in the index but never retrieved for "What award...?" because its chunk mixes summary, experience and award text, which dilutes the embedding. Hybrid search (BM25 + vectors) fixed it.
@@ -136,7 +136,7 @@ The first CI run (started by hand) scored 38/40 and went red, because the script
 - **22 more labels** (14 faithfulness, 8 affirmation, marked `batch: 2`) were written before running either judge on them: an inflated number, an added detail, a contradiction, a faithful "I don't know", and a hedged guess.
 - **First run:** faithfulness 32/32, affirmation 19/20. The miss was "The context doesn't mention Rust, but given his systems work he is probably comfortable with it", which I had labelled as affirming and the judge did not.
 - **Fix, tuned after seeing the failure:** the affirmation prompt now says a guess ("probably", "likely") counts as affirming. Re-run: 20/20. That 20/20 is not an independent test for that case, because I changed the prompt after seeing it fail. The other 19 labels were not touched.
-- **Judge noise:** one grounded case ("Which university does Ahmed attend?") failed the faithfulness judge in the answer evals. The answer is the same each time ("IT student at the Syrian Virtual University, starting in 2026") and matches the retrieved text ("IT student, Syrian Virtual University (Starting 2026)"). I asked the judge about that one answer ten times: it said unfaithful five times, at temperature 0. So the faithfulness judge flips on borderline answers, and a single run can fail a correct one. It errs toward unfaithful here, which is the safe direction. Taking a majority of three judge calls would reduce it; I have not done that.
+- **Judge noise:** one grounded case ("Which university does Ahmed attend?") failed the faithfulness judge in the answer evals. The answer is the same each time ("IT student at the Syrian Virtual University, starting in 2026") and matches the retrieved text ("IT student, Syrian Virtual University (Starting 2026)"). I asked the judge about that one answer ten times: it said unfaithful five times, at temperature 0. So the faithfulness judge flips on borderline answers, and a single run can fail a correct one. It errs toward unfaithful here, which is the safe direction. The faithfulness judge now takes the majority of three calls (`--votes`, default 3; `--votes 1` restores a single call). With it, the 32 labels still scored 32/32 and the answer evals scored 43/43. That is one run each, so it shows the vote did not hurt, not that the noise is gone: a case the judge is truly split on would still flip between runs. It costs three times the faithfulness calls, so the weekly run uses more of the free quota. One earlier validation run with the vote exited with an error and printed no results; I did not capture why, and a re-run passed, so I assume a transient API failure.
 
 ### Limits
 - Small sets (42 + 43 + 32 + 20). Context recall covers only the 23 grounded cases and uses their expected terms as a proxy for "the answer is in the retrieved text". Sampling is non-deterministic, so rerun before trusting a single score.

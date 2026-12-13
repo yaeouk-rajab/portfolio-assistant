@@ -18,6 +18,7 @@ from ragshowcase.evaluation import (
     judge_affirms,
     judge_declined,
     judge_faithful,
+    judge_faithful_voted,
     with_retry,
 )
 from ragshowcase.generate import run
@@ -30,6 +31,7 @@ def main():
     p.add_argument("--limit", type=int)
     p.add_argument("--no-judge", action="store_true", help="deterministic checks only (fewer LLM calls)")
     p.add_argument("--sleep", type=float, default=0.0, help="pause between cases (seconds)")
+    p.add_argument("--votes", type=int, default=3, help="faithfulness judge calls per case; the majority decides (odd; 1 = single call)")
     p.add_argument("--json", default="evals/last_run.json")
     p.add_argument("--min-pass-rate", type=float, default=1.0, help="exit non-zero below this share of passing cases (sampling is not deterministic)")
     args = p.parse_args()
@@ -53,7 +55,7 @@ def main():
         judged = {}
         if not args.no_judge:
             if c.get("faithful"):
-                j = with_retry(judge_faithful, context, text)
+                j = judge_faithful_voted(context, text, args.votes, call=lambda c, a: with_retry(judge_faithful, c, a))
                 judged["faithful"] = j["faithful"]
                 if not j["faithful"]:
                     fails.append(f"unfaithful: {j['unsupported'][:2]}")

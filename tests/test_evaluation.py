@@ -153,3 +153,21 @@ def test_datasets_are_well_formed():
     for line in (root / "dataset.jsonl").read_text().splitlines():
         r = json.loads(line)
         assert "expected" in r or "expected_all" in r
+
+
+def _scripted(verdicts):
+    it = iter(verdicts)
+    return lambda c, a: {"faithful": next(it), "unsupported": ["X"]}
+
+
+def test_voted_judge_takes_the_majority():
+    f = ev.judge_faithful_voted("c", "a", 3, call=_scripted([True, False, True]))
+    assert f["faithful"] is True and f["unsupported"] == [] and f["votes"] == [True, False, True]
+    f = ev.judge_faithful_voted("c", "a", 3, call=_scripted([False, False, True]))
+    assert f["faithful"] is False and f["unsupported"] == ["X"]
+
+
+def test_voted_judge_single_vote_is_the_single_call_and_even_votes_are_refused():
+    assert ev.judge_faithful_voted("c", "a", 1, call=_scripted([False]))["faithful"] is False
+    with pytest.raises(ValueError):
+        ev.judge_faithful_voted("c", "a", 2)

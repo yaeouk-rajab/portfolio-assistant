@@ -3,6 +3,7 @@
 Run this before trusting faithfulness numbers. The dangerous error is a *false faithful*:
 the judge approves an answer a human marked unfaithful.
 """
+import argparse
 import json
 import os
 import sys
@@ -15,12 +16,16 @@ from ragshowcase.evaluation import (
     judge_affirms,
     judge_agreement,
     judge_faithful,
+    judge_faithful_voted,
     with_retry,
 )
 from ragshowcase.llm import OPENAI_COMPAT
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--votes", type=int, default=3, help="faithfulness judge calls per label; the majority decides (odd; 1 = single call)")
+    args = ap.parse_args()
     key_env = OPENAI_COMPAT.get(settings.llm_provider, (0, "ANTHROPIC_API_KEY"))[1]
     if not os.getenv(key_env) and settings.llm_provider != "ollama":
         print(f"{key_env} not set; skipping.")
@@ -30,7 +35,7 @@ def main():
 
     labels, verdicts = load("judge_labels"), []
     for x in labels:
-        v = with_retry(judge_faithful, x["context"], x["answer"])["faithful"]
+        v = judge_faithful_voted(x["context"], x["answer"], args.votes, call=lambda c, a: with_retry(judge_faithful, c, a))["faithful"]
         verdicts.append(v)
         print("ok  " if v == x["faithful"] else "DIFF", f"human={x['faithful']} judge={v} | {x['answer'][:80]}")
     m = judge_agreement(labels, verdicts)
