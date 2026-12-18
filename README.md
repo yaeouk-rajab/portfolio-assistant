@@ -104,7 +104,7 @@ Three layers, all in `evals/`:
 | Faithfulness judge vs human labels | 32/32; 0/16 false-faithful, 0/16 false-unfaithful, with a 3-vote majority (single-call run before that: also 32/32) |
 | Affirmation judge vs human labels | 20/20; 0/9 missed affirmations, **after** a prompt change. First run on the 20 labels: 19/20, missing a hedged guess (see below) |
 | Retrieval on the live site, k=6, section-aware chunks | hit@6 **1.00** (42/42), MRR 0.83, context recall 23/23. Previous chunking on the same questions: hit@6 0.98, MRR 0.82, context recall 22/23 |
-| Answer evals | **43/43** on the latest local run (top-k 6, tightened affirmation judge, 3-vote faithfulness judge). The run before it, with a single faithfulness call, scored 42/43: the one failure was judge noise (see below). Earlier runs scored 43/43 and 38/40. One run each |
+| Answer evals | **40/43** on the latest local run (top-k 6, 3-vote faithfulness judge, list pages dropped for single-project questions). All three failures were the faithfulness judge; see "Citing the project's own page". Earlier runs: 43/43, 42/43, 38/40. One run each |
 
 ### What the evals found (and what I changed)
 - **Real defect, fixed:** the Olympiad award was in the index but never retrieved for "What award...?" because its chunk mixes summary, experience and award text, which dilutes the embedding. Hybrid search (BM25 + vectors) fixed it.
@@ -131,6 +131,13 @@ The first CI run (started by hand) scored 38/40 and went red, because the script
 
 ### What testing the live service found
 - **Real bug, fixed:** per-IP limits could be dodged. Render appends to `X-Forwarded-For` and the first version read its leftmost entry, so a fresh fake value from the same client was never limited. Found by testing the deployed API, not by the evals. It now reads the platform's own header (`CF-Connecting-IP` on Render) and falls back to the rightmost entry. Verified live: six requests pass, the rest get 429 even with a different fake header on every request. The daily cap bounded spend throughout.
+
+### Citing the project's own page
+- **Symptom:** a question about one project often cited the Projects list page (a one-line summary of every project) or the Blog index instead of, or next to, the project's own page. On 8 single-project questions (each run twice; the pairs were identical) a list page or the Blog was cited in 9 of 16 runs and the project's own page in 12 of 16.
+- **What did not work:** a prompt rule telling the model to cite the most specific block (9 to 8 of 16).
+- **Fix:** `generate.prefer_specific()` drops the chunks of the pages in `RAG_LIST_PAGES` (default `/projects,/blog,/templates`) when exactly one detail page under them is among the retrieved chunks. A question that spans several projects, or that only reaches a list page, keeps them. `cited()` also lists each page once.
+- **After:** the Blog or Projects list was cited in 0 of 16 runs and the project's own page (or its README) in 16 of 16; the home page was cited in 2 of 16.
+- **Cost:** the answer evals scored 40/43 on the run after the change. The three failures were the faithfulness judge flagging correct answers (the university and bookslot payment answers also failed before; the lexicon one did not). Re-running those three questions with the filter, the judge flagged 0 of 9; without it, 1 of 6 on the two questions that finished (the run timed out on the last). A small sample, but it gives no sign that the filter causes them. The bookslot case reflects a real conflict in the sources: the project page says deposits go through Stripe Connect, while the repo README says no Stripe integration exists yet.
 
 ### Growing the hand labels, and what it showed
 - **22 more labels** (14 faithfulness, 8 affirmation, marked `batch: 2`) were written before running either judge on them: an inflated number, an added detail, a contradiction, a faithful "I don't know", and a hedged guess.
