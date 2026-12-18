@@ -1,6 +1,7 @@
 """Generation: build a grounded prompt and call the LLM."""
 import re
 from collections.abc import Iterator
+from urllib.parse import urlparse
 
 from .llm import complete, stream
 from .retrieve import retrieve
@@ -23,6 +24,31 @@ def _label(i: int, c) -> str:
     return f"[{i}] {c.title or c.source} ({where}" + (f", p.{c.page}" if c.page else "") + ")"
 
 
+def prefer_specific(hits: list) -> list:
+    """Drop a list page's chunk when the retrieved text is about one page under it.
+
+    The Projects page has a one-line summary of every project, so it matches any question about any
+    project and the model sometimes cites it instead of the project's own page. If exactly one page under
+    a retrieved list page (e.g. /projects/bookslot under /projects) is among the hits, the question is about
+    that page and the list page adds nothing but a vaguer citation. Questions that span several projects
+    keep the list page. The root page ("/") is never dropped, and the result is never empty.
+    """
+    pages = {}
+    for chunk, _ in hits:
+        if chunk.url:
+            u = urlparse(chunk.url)
+            pages[chunk.url] = (u.netloc, u.path.rstrip("/") or "/")
+    drop = set()
+    for url, (host, path) in pages.items():
+        if path == "/":
+            continue
+        children = {p for h, p in pages.values() if h == host and p.startswith(path + "/")}
+        if len(children) == 1:
+            drop.add(url)
+    kept = [(c, s) for c, s in hits if c.url not in drop]
+    return kept or hits
+
+
 def build_prompt(question: str, hits) -> str:
     context = "\n\n".join(f"{_label(i, c)}\n{c.text}" for i, (c, _) in enumerate(hits, 1))
     return f"<context>\n{context}\n</context>\n\nVisitor question: {question}"
@@ -37,7 +63,7 @@ def sources_of(hits) -> list[dict]:
 
 def run(question: str) -> tuple[str, dict, list]:
     """Retrieve + generate. Returns (text, usage, hits); evals need the hits as context."""
-    hits = retrieve(question)
+    hits = prefer_specific(retrieve(question))
     text, usage = complete(SYSTEM, build_prompt(question, hits))
     return text, usage, hits
 
@@ -48,14 +74,23 @@ def answer(question: str) -> dict:
 
 
 def cited(text: str, sources: list[dict]) -> list[dict]:
-    """Only the sources the answer actually cites: [1], [1][3] or [1, 3]."""
+    """Only the sources the answer actually cites ([1], [1][3] or [1, 3]), one entry per page."""
     nums = {int(n) for group in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", text) for n in re.findall(r"\d+", group)}
-    return [s for s in sources if s["n"] in nums]
+    out, seen = [], set()
+    for s in sources:
+        if s["n"] not in nums:
+            continue
+        key = s.get("url") or ("chunk", s["n"])  # no URL (e.g. a PDF): never merged with another source
+        if key in seen:  # several chunks of one page are listed once; inline [n] links still resolve from all sources
+            continue
+        seen.add(key)
+        out.append(s)
+    return out
 
 
 def answer_stream(question: str) -> Iterator[dict]:
     """Events: sources (all retrieved), token (text piece)*, done (cited sources)."""
-    hits = retrieve(question)
+    hits = prefer_specific(retrieve(question))
     sources = sources_of(hits)
     yield {"event": "sources", "data": sources}
     parts: list[str] = []
