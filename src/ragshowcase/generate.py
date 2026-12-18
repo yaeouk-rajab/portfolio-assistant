@@ -25,15 +25,22 @@ def _label(i: int, c) -> str:
     return f"[{i}] {c.title or c.source} ({where}" + (f", p.{c.page}" if c.page else "") + ")"
 
 
-def prefer_specific(hits: list, list_pages: tuple | None = None) -> list:
-    """Drop the chunks of overview pages when the retrieved text is about one page under them.
+TOP_RANKS = 3  # a detail page only counts as "what the question is about" if it is among the first hits
+
+
+def prefer_specific(hits: list, list_pages: tuple | None = None, question: str = "") -> list:
+    """Drop the chunks of overview pages when the question is about one page under them.
 
     The Projects page has a one-line summary of every project, and the Blog index mentions projects
     too, so they match any question about any project and the model sometimes cites them instead of the
-    project's own page. If exactly one detail page (e.g. /projects/bookslot) under the configured list
-    pages (RAG_LIST_PAGES: /projects, /blog, /templates) is among the hits, the question is about that
-    page and the overview chunks add nothing but a vaguer citation. A question that spans several
-    projects, or that only reaches a list page (e.g. "what has he written?"), keeps them. The result is
+    project's own page. The overview chunks are dropped only when ALL of these hold:
+    - exactly one detail page (e.g. /projects/bookslot) under the configured list pages
+      (RAG_LIST_PAGES: /projects, /blog, /templates) is among the hits;
+    - that page is among the first TOP_RANKS hits, so a stray project page at the bottom of a blog
+      question does not make it a project question;
+    - the question does not name the list page ("blog", "project(s)", "template(s)"), so "what has he
+      written on his blog?" or "which of his projects use X?" keeps it.
+    A question that spans several projects, or only reaches a list page, keeps them. The result is
     never empty.
     """
     lists = tuple(x.rstrip("/") for x in (settings.list_pages if list_pages is None else list_pages))
@@ -45,8 +52,12 @@ def prefer_specific(hits: list, list_pages: tuple | None = None) -> list:
     details = {(h, p) for h, p in where.values() if any(p.startswith(lp + "/") for lp in lists)}
     if len(details) != 1:
         return hits
-    host = next(iter(details))[0]
-    drop = {url for url, (h, p) in where.items() if h == host and p in lists}
+    host, detail = next(iter(details))
+    top = {urlparse(c.url).path.rstrip("/") or "/" for c, _ in hits[:TOP_RANKS] if c.url}
+    if detail not in top:
+        return hits
+    named = {lp for lp in lists if re.search(r"\b" + re.escape(lp.strip("/").rstrip("s")), question, re.IGNORECASE)}
+    drop = {url for url, (h, p) in where.items() if h == host and p in lists and p not in named}
     return [(c, s) for c, s in hits if c.url not in drop] or hits
 
 
@@ -64,7 +75,7 @@ def sources_of(hits) -> list[dict]:
 
 def run(question: str) -> tuple[str, dict, list]:
     """Retrieve + generate. Returns (text, usage, hits); evals need the hits as context."""
-    hits = prefer_specific(retrieve(question))
+    hits = prefer_specific(retrieve(question), question=question)
     text, usage = complete(SYSTEM, build_prompt(question, hits))
     return text, usage, hits
 
@@ -91,7 +102,7 @@ def cited(text: str, sources: list[dict]) -> list[dict]:
 
 def answer_stream(question: str) -> Iterator[dict]:
     """Events: sources (all retrieved), token (text piece)*, done (cited sources)."""
-    hits = prefer_specific(retrieve(question))
+    hits = prefer_specific(retrieve(question), question=question)
     sources = sources_of(hits)
     yield {"event": "sources", "data": sources}
     parts: list[str] = []

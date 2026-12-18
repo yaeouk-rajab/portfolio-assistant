@@ -58,3 +58,15 @@ def test_cited_lists_each_page_once():
         {"n": 3, "title": "b", "url": "https://x/b", "page": None},
     ]
     assert [s["n"] for s in cited("See [1][2] and [3].", sources)] == [1, 3]
+
+
+def test_a_stray_project_page_low_in_the_results_does_not_hide_the_blog():
+    hits = [hit("/"), hit("/"), hit("/projects"), hit("/blog"), hit("/projects/privacy-forge"), hit("/projects/privacy-forge")]
+    assert prefer_specific(hits) == hits  # the detail page is not among the first hits
+
+
+def test_a_question_that_names_the_list_page_keeps_it():
+    hits = [hit("/projects/bookslot"), hit("/blog"), hit("/projects"), hit("/resume")]
+    assert urls(prefer_specific(hits, question="What has Ahmed written on his blog?")) == ["/projects/bookslot", "/blog", "/resume"]
+    assert urls(prefer_specific(hits, question="Which of his projects use Postgres?")) == ["/projects/bookslot", "/projects", "/resume"]
+    assert urls(prefer_specific(hits, question="Tell me about bookslot")) == ["/projects/bookslot", "/resume"]
