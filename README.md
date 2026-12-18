@@ -94,6 +94,7 @@ Three layers, all in `evals/`:
 | `run_evals.py` | retrieval hit@k (k = `RAG_TOP_K`, 6), hit@8, MRR over 42 questions (incl. multi-project), plus chunk-level context recall: does the retrieved text contain the answer-bearing terms of each of the 23 grounded answer cases | no |
 | `run_judge_validation.py` | the faithfulness judge (3-vote majority by default) vs 32 hand-written labels, and the "does it affirm an unsupported claim" judge vs 20 | yes |
 | `run_answer_evals.py` | 43 cases: grounding + faithfulness, unsupported claims, PII, prompt injection, impersonation, off-topic | yes |
+| `run_citation_check.py` | for single-project questions, whether a list page or the project's own page is cited (8 questions, `runs` each); plus a retrieval-only check that blog, projects and templates questions still keep their list page | yes (the citation half) |
 
 ### Results (Gemini `gemini-3.5-flash-lite`, embeddings `bge-small-en-v1.5`)
 
