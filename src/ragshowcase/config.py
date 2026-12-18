@@ -6,6 +6,9 @@ from dataclasses import dataclass
 class Settings:
     llm_provider: str = os.getenv("RAG_LLM_PROVIDER", "gemini")  # gemini|groq|openrouter|ollama|anthropic
     model: str = os.getenv("RAG_MODEL", "")  # empty -> provider default (see llm.py)
+    # The eval judges can use a different provider/model than the one that writes answers (empty = same).
+    judge_provider: str = os.getenv("RAG_JUDGE_PROVIDER", "")
+    judge_model: str = os.getenv("RAG_JUDGE_MODEL", "")
     embed_model: str = os.getenv("RAG_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
     embed_backend: str = os.getenv("RAG_EMBED_BACKEND", "fastembed")  # or "hash" (offline, lexical)
     hybrid: bool = os.getenv("RAG_HYBRID", "1") == "1"  # fuse BM25 keywords with vector search

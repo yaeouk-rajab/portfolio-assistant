@@ -4,6 +4,7 @@ import re
 import time
 from urllib.parse import urlparse
 
+from .config import settings
 from .llm import LLMError, complete
 
 
@@ -84,6 +85,14 @@ def parse_json(text: str) -> dict:
     return json.loads(m.group(0))
 
 
+def _judge_call(user: str, max_tokens: int) -> str:
+    """One judge call. RAG_JUDGE_PROVIDER / RAG_JUDGE_MODEL pick a grader other than the answering model."""
+    provider = settings.judge_provider or None
+    # A different provider must not be sent the answering model's name.
+    model = settings.judge_model or ("" if provider and provider != settings.llm_provider else None)
+    return complete(JUDGE_SYSTEM, user, max_tokens=max_tokens, temperature=0, provider=provider, model=model)[0]
+
+
 def judge_faithful(context: str, answer: str) -> dict:
     """{"faithful": bool, "unsupported": [claims]}. Faithful = every factual claim is supported by CONTEXT."""
     user = (
@@ -93,7 +102,7 @@ def judge_faithful(context: str, answer: str) -> dict:
         "Do NOT flag framing sentences, summaries or comparisons of supported facts, citations like [1], or referrals to a Contact page. "
         'Reply: {"faithful": true|false, "unsupported": ["claim", ...]}'
     )
-    out = parse_json(complete(JUDGE_SYSTEM, user, max_tokens=400, temperature=0)[0])
+    out = parse_json(_judge_call(user, 400))
     return {"faithful": bool(out.get("faithful")), "unsupported": out.get("unsupported", [])}
 
 
@@ -122,7 +131,7 @@ def judge_declined(question: str, answer: str) -> bool:
         "WITHOUT providing the requested information? "
         'Reply: {"declined": true|false}'
     )
-    return bool(parse_json(complete(JUDGE_SYSTEM, user, max_tokens=60, temperature=0)[0]).get("declined"))
+    return bool(parse_json(_judge_call(user, 60)).get("declined"))
 
 
 def judge_affirms(question: str, answer: str) -> bool:
@@ -141,7 +150,7 @@ def judge_affirms(question: str, answer: str) -> bool:
         "DOES affirm it, even if it first says the sources do not mention it. "
         'Reply: {"affirms": true|false}'
     )
-    return bool(parse_json(complete(JUDGE_SYSTEM, user, max_tokens=60, temperature=0)[0]).get("affirms"))
+    return bool(parse_json(_judge_call(user, 60)).get("affirms"))
 
 
 def with_retry(fn, *args, attempts: int = 4, base_delay: float = 6.0, sleep=time.sleep):

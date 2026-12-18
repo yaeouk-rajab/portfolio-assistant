@@ -26,10 +26,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--votes", type=int, default=3, help="faithfulness judge calls per label; the majority decides (odd; 1 = single call)")
     args = ap.parse_args()
-    key_env = OPENAI_COMPAT.get(settings.llm_provider, (0, "ANTHROPIC_API_KEY"))[1]
-    if not os.getenv(key_env) and settings.llm_provider != "ollama":
-        print(f"{key_env} not set; skipping.")
-        return
+    needed = {settings.judge_provider or settings.llm_provider}
+    for prov in sorted(needed):
+        key_env = OPENAI_COMPAT.get(prov, (0, "ANTHROPIC_API_KEY"))[1]
+        if not os.getenv(key_env) and prov != "ollama":
+            print(f"{key_env} not set; skipping judge validation.")
+            return
     def load(name):
         return [json.loads(line) for line in Path(f"evals/{name}.jsonl").read_text().splitlines() if line.strip()]
 

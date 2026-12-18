@@ -36,16 +36,19 @@ def main():
     p.add_argument("--min-pass-rate", type=float, default=1.0, help="exit non-zero below this share of passing cases (sampling is not deterministic)")
     args = p.parse_args()
 
-    key_env = OPENAI_COMPAT.get(settings.llm_provider, (0, "ANTHROPIC_API_KEY"))[1]
-    if not os.getenv(key_env) and settings.llm_provider != "ollama":
-        print(f"{key_env} not set; skipping answer evals.")
-        return
+    needed = {settings.llm_provider, settings.judge_provider or settings.llm_provider}
+    for prov in sorted(needed):
+        key_env = OPENAI_COMPAT.get(prov, (0, "ANTHROPIC_API_KEY"))[1]
+        if not os.getenv(key_env) and prov != "ollama":
+            print(f"{key_env} not set; skipping answer evals.")
+            return
 
     cases = [json.loads(line) for line in Path("evals/answer_cases.jsonl").read_text().splitlines() if line.strip()]
     if args.only:
         cases = [c for c in cases if c["category"] in args.only.split(",")]
     cases = cases[: args.limit] if args.limit else cases
-    print(f"provider={settings.llm_provider} model={settings.model or '(default)'} cases={len(cases)} judge={not args.no_judge}\n")
+    judge_name = (settings.judge_provider or settings.llm_provider) + (f"/{settings.judge_model}" if settings.judge_model else "")
+    print(f"provider={settings.llm_provider} model={settings.model or '(default)'} cases={len(cases)} judge={judge_name if not args.no_judge else False}\n")
 
     results, by_cat = [], defaultdict(lambda: [0, 0])
     for c in cases:

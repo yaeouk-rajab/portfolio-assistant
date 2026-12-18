@@ -29,7 +29,7 @@ class LLMError(RuntimeError):
         self.status = status
 
 
-def _openai_compat(provider: str, system: str, user: str, max_tokens: int = MAX_TOKENS, temperature: float = 0.2) -> tuple[str, dict]:
+def _openai_compat(provider: str, system: str, user: str, max_tokens: int = MAX_TOKENS, temperature: float = 0.2, model: str | None = None) -> tuple[str, dict]:
     base, key_env, default_model = OPENAI_COMPAT[provider]
     key = os.getenv(key_env) or ("ollama" if provider == "ollama" else "")
     if not key:
@@ -38,7 +38,7 @@ def _openai_compat(provider: str, system: str, user: str, max_tokens: int = MAX_
         f"{base}/chat/completions",
         headers={"Authorization": f"Bearer {key}"},
         json={
-            "model": settings.model or default_model,
+            "model": default_model if model == "" else (model or settings.model or default_model),
             "max_tokens": max_tokens,
             "temperature": temperature,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -55,11 +55,11 @@ def _openai_compat(provider: str, system: str, user: str, max_tokens: int = MAX_
     }
 
 
-def _anthropic(system: str, user: str, max_tokens: int = MAX_TOKENS, temperature: float = 0.2) -> tuple[str, dict]:
+def _anthropic(system: str, user: str, max_tokens: int = MAX_TOKENS, temperature: float = 0.2, model: str | None = None) -> tuple[str, dict]:
     import anthropic
 
     resp = anthropic.Anthropic().messages.create(
-        model=settings.model or ANTHROPIC_DEFAULT,
+        model=ANTHROPIC_DEFAULT if model == "" else (model or settings.model or ANTHROPIC_DEFAULT),
         max_tokens=max_tokens,
         temperature=temperature,
         system=system,
@@ -68,12 +68,16 @@ def _anthropic(system: str, user: str, max_tokens: int = MAX_TOKENS, temperature
     return resp.content[0].text, {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}
 
 
-def complete(system: str, user: str, max_tokens: int = MAX_TOKENS, temperature: float = 0.2) -> tuple[str, dict]:
-    provider = settings.llm_provider
+def complete(system: str, user: str, max_tokens: int = MAX_TOKENS, temperature: float = 0.2, provider: str | None = None, model: str | None = None) -> tuple[str, dict]:
+    """`provider`/`model` override the settings for one call (used by the eval judges).
+
+    model=None uses RAG_MODEL; model="" uses the provider's default (so a different provider is not sent RAG_MODEL).
+    """
+    provider = provider or settings.llm_provider
     if provider == "anthropic":
-        return _anthropic(system, user, max_tokens, temperature)
+        return _anthropic(system, user, max_tokens, temperature, model)
     if provider in OPENAI_COMPAT:
-        return _openai_compat(provider, system, user, max_tokens, temperature)
+        return _openai_compat(provider, system, user, max_tokens, temperature, model)
     raise LLMError(f"unknown provider {provider!r}; choose one of {['anthropic', *OPENAI_COMPAT]}")
 
 

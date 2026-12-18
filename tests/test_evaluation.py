@@ -1,3 +1,5 @@
+import dataclasses
+
 import pytest
 
 from ragshowcase import evaluation as ev
@@ -171,3 +173,20 @@ def test_voted_judge_single_vote_is_the_single_call_and_even_votes_are_refused()
     assert ev.judge_faithful_voted("c", "a", 1, call=_scripted([False]))["faithful"] is False
     with pytest.raises(ValueError):
         ev.judge_faithful_voted("c", "a", 2)
+
+
+def test_judge_uses_the_judge_provider_and_not_the_answering_model_name(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(ev, "complete", lambda *a, **k: (seen.update(k) or '{"affirms": true}', {}))
+    base = dataclasses.replace(ev.settings, llm_provider="gemini", model="gemini-x", judge_provider="", judge_model="")
+    monkeypatch.setattr(ev, "settings", base)
+    ev.judge_affirms("q", "a")
+    assert seen["provider"] is None and seen["model"] is None  # same provider: unchanged behaviour
+
+    monkeypatch.setattr(ev, "settings", dataclasses.replace(base, judge_provider="groq"))
+    ev.judge_affirms("q", "a")
+    assert seen["provider"] == "groq" and seen["model"] == ""  # provider default, not "gemini-x"
+
+    monkeypatch.setattr(ev, "settings", dataclasses.replace(base, judge_provider="groq", judge_model="some-other-model"))
+    ev.judge_affirms("q", "a")
+    assert seen["model"] == "some-other-model"
