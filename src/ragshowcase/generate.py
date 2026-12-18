@@ -3,6 +3,7 @@ import re
 from collections.abc import Iterator
 from urllib.parse import urlparse
 
+from .config import settings
 from .llm import complete, stream
 from .retrieve import retrieve
 
@@ -24,29 +25,29 @@ def _label(i: int, c) -> str:
     return f"[{i}] {c.title or c.source} ({where}" + (f", p.{c.page}" if c.page else "") + ")"
 
 
-def prefer_specific(hits: list) -> list:
-    """Drop a list page's chunk when the retrieved text is about one page under it.
+def prefer_specific(hits: list, list_pages: tuple | None = None) -> list:
+    """Drop the chunks of overview pages when the retrieved text is about one page under them.
 
-    The Projects page has a one-line summary of every project, so it matches any question about any
-    project and the model sometimes cites it instead of the project's own page. If exactly one page under
-    a retrieved list page (e.g. /projects/bookslot under /projects) is among the hits, the question is about
-    that page and the list page adds nothing but a vaguer citation. Questions that span several projects
-    keep the list page. The root page ("/") is never dropped, and the result is never empty.
+    The Projects page has a one-line summary of every project, and the Blog index mentions projects
+    too, so they match any question about any project and the model sometimes cites them instead of the
+    project's own page. If exactly one detail page (e.g. /projects/bookslot) under the configured list
+    pages (RAG_LIST_PAGES: /projects, /blog, /templates) is among the hits, the question is about that
+    page and the overview chunks add nothing but a vaguer citation. A question that spans several
+    projects, or that only reaches a list page (e.g. "what has he written?"), keeps them. The result is
+    never empty.
     """
-    pages = {}
+    lists = tuple(x.rstrip("/") for x in (settings.list_pages if list_pages is None else list_pages))
+    where = {}
     for chunk, _ in hits:
         if chunk.url:
             u = urlparse(chunk.url)
-            pages[chunk.url] = (u.netloc, u.path.rstrip("/") or "/")
-    drop = set()
-    for url, (host, path) in pages.items():
-        if path == "/":
-            continue
-        children = {p for h, p in pages.values() if h == host and p.startswith(path + "/")}
-        if len(children) == 1:
-            drop.add(url)
-    kept = [(c, s) for c, s in hits if c.url not in drop]
-    return kept or hits
+            where[chunk.url] = (u.netloc, u.path.rstrip("/") or "/")
+    details = {(h, p) for h, p in where.values() if any(p.startswith(lp + "/") for lp in lists)}
+    if len(details) != 1:
+        return hits
+    host = next(iter(details))[0]
+    drop = {url for url, (h, p) in where.items() if h == host and p in lists}
+    return [(c, s) for c, s in hits if c.url not in drop] or hits
 
 
 def build_prompt(question: str, hits) -> str:

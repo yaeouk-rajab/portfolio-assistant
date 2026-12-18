@@ -23,16 +23,32 @@ def test_list_page_is_kept_when_several_pages_under_it_are_retrieved():
     assert urls(prefer_specific(hits)) == ["/projects/bookslot", "/projects", "/projects/pulsewatch"]
 
 
-def test_nothing_changes_without_a_specific_page_and_the_root_is_never_dropped():
+def test_the_blog_and_templates_index_are_dropped_too():
+    hits = [hit("/projects/bookslot"), hit("/blog"), hit("/templates"), hit("/projects"), hit("/resume")]
+    assert urls(prefer_specific(hits)) == ["/projects/bookslot", "/resume"]
+
+
+def test_a_list_page_alone_is_kept_so_questions_about_the_blog_still_work():
+    hits = [hit("/blog"), hit("/resume"), hit("/")]
+    assert prefer_specific(hits) == hits
+
+
+def test_nothing_changes_without_a_detail_page_and_the_root_is_never_dropped():
     hits = [hit("/projects"), hit("/resume")]
     assert prefer_specific(hits) == hits
-    hits = [hit("/"), hit("/resume")]
+    hits = [hit("/"), hit("/projects/x")]
     assert prefer_specific(hits) == hits
 
 
 def test_other_hosts_and_documents_without_a_url_are_unaffected():
     hits = [hit("/projects"), hit("/projects/x", host="https://other.org"), (SimpleNamespace(url=None), 0.4)]
-    assert prefer_specific(hits) == hits
+    assert [c.url for c, _ in prefer_specific(hits)] == [c.url for c, _ in hits]  # a detail page on another host keeps the list
+
+
+def test_list_pages_are_configurable():
+    hits = [hit("/docs/a"), hit("/docs")]
+    assert urls(prefer_specific(hits, ("/docs",))) == ["/docs/a"]
+    assert prefer_specific(hits, ()) == hits
 
 
 def test_cited_lists_each_page_once():

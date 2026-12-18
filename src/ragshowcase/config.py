@@ -14,6 +14,8 @@ class Settings:
     hybrid: bool = os.getenv("RAG_HYBRID", "1") == "1"  # fuse BM25 keywords with vector search
     pack_words: int = int(os.getenv("RAG_PACK_WORDS", "130"))  # pack short neighbouring sections up to N words (0 = one chunk run per section)
     top_k: int = int(os.getenv("RAG_TOP_K", "6"))
+    # Overview pages whose chunks are dropped when a question is about one page under any of them (see generate.prefer_specific).
+    list_pages: tuple = tuple(p for p in os.getenv("RAG_LIST_PAGES", "/projects,/blog,/templates").split(",") if p)
     index_dir: str = os.getenv("RAG_INDEX_DIR", "index")
     sources_file: str = os.getenv("RAG_SOURCES", "sources.yaml")
     cache_dir: str = os.getenv("RAG_CACHE_DIR", ".cache")
