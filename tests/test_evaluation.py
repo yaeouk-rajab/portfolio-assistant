@@ -1,5 +1,6 @@
 import dataclasses
 
+import httpx
 import pytest
 
 from ragshowcase import evaluation as ev
@@ -190,3 +191,21 @@ def test_judge_uses_the_judge_provider_and_not_the_answering_model_name(monkeypa
     monkeypatch.setattr(ev, "settings", dataclasses.replace(base, judge_provider="groq", judge_model="some-other-model"))
     ev.judge_affirms("q", "a")
     assert seen["model"] == "some-other-model"
+
+
+def test_with_retry_also_retries_network_timeouts_and_gives_up_eventually():
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise httpx.ReadTimeout("slow")
+        return "ok"
+
+    assert ev.with_retry(flaky, sleep=lambda _: None) == "ok" and len(calls) == 3
+
+    def always():
+        raise httpx.ReadTimeout("slow")
+
+    with pytest.raises(httpx.ReadTimeout):
+        ev.with_retry(always, attempts=2, sleep=lambda _: None)

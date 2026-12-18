@@ -4,6 +4,8 @@ import re
 import time
 from urllib.parse import urlparse
 
+import httpx
+
 from .config import settings
 from .llm import LLMError, complete
 
@@ -161,7 +163,10 @@ def with_retry(fn, *args, attempts: int = 4, base_delay: float = 6.0, sleep=time
         except LLMError as e:
             if e.status not in (429, 500, 502, 503, 504) or i == attempts - 1:
                 raise
-            sleep(base_delay * 3**i)
+        except httpx.TransportError:  # read timeouts and dropped connections from a busy free tier
+            if i == attempts - 1:
+                raise
+        sleep(base_delay * 3**i)
 
 
 def judge_agreement(labels: list[dict], verdicts: list[bool]) -> dict:
