@@ -1,5 +1,6 @@
 """Ingestion: load files -> chunk -> embed -> save to the vector store."""
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import httpx
@@ -108,12 +109,34 @@ def load_local(folder: str) -> list[Chunk]:
     return chunks
 
 
+def feed_pages(cfg: dict, refresh: bool = False) -> tuple[list[dict], list[str]]:
+    """Pages linked from the site's RSS feeds (so a new blog post needs no edit here), and the feeds that failed.
+
+    Only links on the configured site are taken."""
+    site = cfg.get("site", "").rstrip("/")
+    pages: list[dict] = []
+    failed: list[str] = []
+    for feed in cfg.get("feeds", []):
+        url = site + feed["path"]
+        try:
+            root = ET.fromstring(fetch.get(url, refresh))
+        except (httpx.HTTPError, OSError, ET.ParseError) as e:
+            print(f"  ! skipped feed {url}: {e}")
+            failed.append(url)
+            continue
+        for item in root.iter("item"):
+            link = (item.findtext("link") or "").strip()
+            if link.startswith(site + "/"):
+                pages.append({"path": link[len(site) :].rstrip("/"), "kind": feed.get("kind", "page")})
+    return pages, failed
+
+
 def load_sources(config_file: str, refresh: bool = False) -> list[Chunk]:
     """Web pages and GitHub READMEs listed in sources.yaml. Failures are warnings, not crashes."""
     cfg = yaml.safe_load(Path(config_file).read_text(encoding="utf-8")) or {}
     chunks: list[Chunk] = []
     site = cfg.get("site", "").rstrip("/")
-    for page in cfg.get("pages", []):
+    for page in cfg.get("pages", []) + feed_pages(cfg, refresh)[0]:
         url = site + page["path"]
         try:
             title, text = fetch.html_to_text(fetch.get(url, refresh))

@@ -1,6 +1,6 @@
 import pytest
 
-from ragshowcase import stamp
+from ragshowcase import ingest, stamp
 from ragshowcase.store import Chunk
 
 CFG = """site: https://example.com
@@ -69,3 +69,18 @@ def test_failed_source_refuses_and_leaves_stamp_untouched(setup):
 def test_expected_sources_covers_pages_and_repos(setup):
     cfg, _, _ = setup
     assert stamp.expected_sources(str(cfg)) == {"https://example.com/", "https://example.com/a", "r1"}
+
+
+def test_feed_posts_are_expected_and_a_broken_feed_is_missing(tmp_path, monkeypatch):
+    cfg = tmp_path / "sources.yaml"
+    cfg.write_text("site: https://example.com\nfeeds:\n  - { path: /rss.xml, kind: blog }\n")
+    rss = (
+        "<rss><channel><link>https://example.com/</link>"
+        "<item><link>https://example.com/blog/a/</link></item>"
+        "<item><link>https://elsewhere.test/b/</link></item></channel></rss>"
+    )
+    monkeypatch.setattr(ingest.fetch, "get", lambda url, refresh=False: rss)
+    assert stamp.expected_sources(str(cfg)) == {"https://example.com/blog/a"}
+
+    monkeypatch.setattr(ingest.fetch, "get", lambda url, refresh=False: "not xml <")
+    assert stamp.expected_sources(str(cfg)) == {"https://example.com/rss.xml"}

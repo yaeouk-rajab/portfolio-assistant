@@ -16,7 +16,7 @@ from pathlib import Path
 import yaml
 
 from .config import settings
-from .ingest import load_sources
+from .ingest import feed_pages, load_sources
 from .store import Chunk
 
 STAMP_FILE = "index-stamp.txt"
@@ -29,7 +29,9 @@ class SourcesMissing(RuntimeError):
 def expected_sources(config_file: str) -> set[str]:
     cfg = yaml.safe_load(Path(config_file).read_text(encoding="utf-8")) or {}
     site = cfg.get("site", "").rstrip("/")
-    want = {site + p["path"] for p in cfg.get("pages", [])}
+    posts, failed_feeds = feed_pages(cfg)  # cached by the load_sources call before this
+    want = {site + p["path"] for p in cfg.get("pages", []) + posts}
+    want |= set(failed_feeds)  # no chunk carries a feed's URL, so a failed feed counts as missing
     want |= set((cfg.get("github") or {}).get("repos", []))
     return want
 

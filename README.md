@@ -56,7 +56,7 @@ Protection (see `.env.example`): per-IP limits (6/min, 30/hour), a global daily 
 ## Deploy
 See [DEPLOY.md](DEPLOY.md): one container, Fly.io or Render configs included, with a checklist for connecting the portfolio site.
 
-The index is built into the image, so the free plan's cold start only loads it. To keep it current without a manual rebuild, a scheduled workflow (`index-stamp.yml`) hashes the fetched sources and commits `index-stamp.txt` when they change; the Dockerfile copies that file in before ingesting, so the new hash forces a rebuild. If any source fails to fetch, the job fails without committing.
+The index is built into the image, so the free plan's cold start only loads it. To keep it current without a manual rebuild, a workflow (`index-stamp.yml`, every three hours) hashes the fetched sources and commits `index-stamp.txt` when they change; the Dockerfile copies that file in before ingesting, so the new hash forces a rebuild. If any source fails to fetch, the job fails without committing.
 
 Free-plan caveat: Render sleeps the service after about 15 idle minutes, and the first question after that can take around 20 seconds. The widget pings `/health` when a visitor hovers the button to start the wake-up early.
 

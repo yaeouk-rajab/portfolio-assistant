@@ -12,6 +12,8 @@ pages:
   - { path: /projects/pulsewatch,   kind: project }
   - { path: /templates,             kind: templates }
   - { path: /blog,                  kind: blog }
+feeds:             # every post linked from the RSS feed is indexed too
+  - { path: /rss.xml, kind: blog }
 github:            # READMEs; fetched from raw.githubusercontent.com
   owner: yaeouk-rajab
   repos:
