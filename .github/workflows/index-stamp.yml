@@ -8,7 +8,7 @@ name: index-stamp
 on:
   workflow_dispatch:
   schedule:
-    - cron: "41 */3 * * *"   # every 3 hours (GitHub may start it late); pauses after 60 days without repo activity
+    - cron: "41 4 * * *"   # daily; scheduled runs pause after 60 days without repo activity
 permissions:
   contents: write
 concurrency:
